@@ -36,7 +36,7 @@
         ] %}
 
         {% for item in menuItems %}
-            {% if item.sarl_only is not defined or (app.user.company and app.user.company.legalForm == 'SARL_AU') %}
+            {% if item.sarl_only is not defined or (app.user and app.user.company and app.user.company.legalForm == 'SARL_AU') %}
             {% set itemIsActive = app.request.attributes.get('_route') starts with item.route
                 and (item.params is not defined or app.request.query.get('document_type') == item.params.document_type) %}
             <a href="{{ path(item.route, item.params|default({})) }}"
@@ -85,7 +85,7 @@
                 {{ 'nav.skills'|trans }}
             </a>
 
-        {% if app.user.company and app.user.company.legalForm == 'AE' %}
+        {% if app.user and app.user.company and app.user.company.legalForm == 'AE' %}
                 <a href="{{ path('app_prestation_index') }}"
                    class="group flex items-center ms-6 px-4 py-2 rounded-md transition-colors
                    {% if app.request.attributes.get('_route') starts with 'app_prestation' %}bg-[#2A3747] text-white font-semibold{% else %}text-gray-400 hover:bg-[#2A3747] hover:text-white{% endif %}">
