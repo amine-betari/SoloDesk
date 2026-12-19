@@ -73,6 +73,40 @@ body {
     font-family: "DM Sans", sans-serif;
 }
 
+/* Annual statistics: keep financial meaning visible without relying on color alone. */
+.annual-summary {
+    background: linear-gradient(135deg, #111827 0%, #172334 100%);
+    border-color: #334155;
+}
+
+.annual-summary-row {
+    padding: 0.45rem 0.75rem;
+    border-inline-start: 3px solid transparent;
+    border-radius: 0.25rem;
+}
+
+.annual-summary-row--revenue { border-inline-start-color: #60a5fa; }
+.annual-summary-row--vat { border-inline-start-color: #fbbf24; }
+.annual-summary-row--recoverable { border-inline-start-color: #22d3ee; }
+.annual-summary-row--result { border-inline-start-color: #34d399; }
+.annual-summary-row--tax { border-inline-start-color: #f59e0b; }
+
+.annual-vat-card {
+    background: #1e293b;
+    border-color: #3b4a60;
+    transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.annual-vat-card:hover {
+    border-color: #64748b;
+    transform: translateY(-1px);
+}
+
+.annual-chart {
+    height: 320px;
+    max-height: 320px;
+}
+
 [dir="rtl"] body {
     direction: rtl;
     font-family: "Cairo", "DM Sans", sans-serif;

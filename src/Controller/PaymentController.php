@@ -95,7 +95,9 @@ final class PaymentController extends AbstractController
             $payment->setCompany($company);
         }
 
-        $form = $this->createForm(PaymentForm::class, $payment);
+        $form = $this->createForm(PaymentForm::class, $payment, [
+            'sarl_mode' => $company?->getLegalForm() === 'SARL_AU',
+        ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -135,7 +137,9 @@ final class PaymentController extends AbstractController
             throw $this->createAccessDeniedException('Accès refusé.');
         }
         $originalSalesDocument = $payment->getSalesDocument();
-        $form = $this->createForm(PaymentForm::class, $payment);
+        $form = $this->createForm(PaymentForm::class, $payment, [
+            'sarl_mode' => $company->getLegalForm() === 'SARL_AU',
+        ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {

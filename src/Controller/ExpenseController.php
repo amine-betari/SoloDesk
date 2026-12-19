@@ -12,6 +12,7 @@ use App\Repository\PaginationService;
 use App\Repository\PaymentRepository;
 use App\Repository\PrestationRepository;
 use App\Service\CompanySettings;
+use App\Service\MadCurrencyConverter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,6 +29,7 @@ final class ExpenseController extends AbstractController
         PaymentRepository $paymentRepository,
         PrestationRepository $prestationRepository,
         CompanySettings $settings,
+        MadCurrencyConverter $currencyConverter,
         Request $request,
         PaginationService $paginator
     ): Response {
@@ -59,7 +61,10 @@ final class ExpenseController extends AbstractController
             $paymentRepository,
             $prestationRepository,
             $activityStartDate,
-            $selectedSummaryYear
+            $selectedSummaryYear,
+            $company->getLegalForm() === 'SARL_AU',
+            $settings->getFloat($company, CompanySettings::KEY_DEFAULT_EXCHANGE_RATE_TO_MAD, 11.08),
+            $currencyConverter
         );
 
         $qb = $expenseRepository->createQueryBuilder('e')
@@ -94,22 +99,46 @@ final class ExpenseController extends AbstractController
             $dateToRaw = '';
         }
 
+        $sarlMode = $company->getLegalForm() === 'SARL_AU';
+        $defaultExchangeRateToMad = $settings->getFloat(
+            $company,
+            CompanySettings::KEY_DEFAULT_EXCHANGE_RATE_TO_MAD,
+            11.08
+        );
+
         $filteredTotals = [];
-        $totalRows = (clone $qb)
-            ->select('e.currency AS currency, SUM(e.amount) AS total')
-            ->resetDQLPart('orderBy')
-            ->groupBy('e.currency')
-            ->getQuery()
-            ->getArrayResult();
-        foreach ($totalRows as $row) {
-            $filteredTotals[(string) $row['currency']] = (float) $row['total'];
+        foreach ((clone $qb)->getQuery()->getResult() as $expense) {
+            assert($expense instanceof Expense);
+            $currency = $expense->getCurrency();
+            $amount = (float) $expense->getAmount();
+            if ($sarlMode) {
+                $amount = $currencyConverter->convert(
+                    $amount,
+                    $currency,
+                    $expense->getExchangeRateToMad(),
+                    $defaultExchangeRateToMad
+                );
+                $currency = 'MAD';
+            }
+            $filteredTotals[$currency] = ($filteredTotals[$currency] ?? 0.0) + $amount;
         }
 
         $pagination = $paginator->paginate($qb, $page, $limit);
         $displayedTotals = [];
         foreach ($pagination['items'] as $expense) {
             \assert($expense instanceof Expense);
-            $displayedTotals[$expense->getCurrency()] = ($displayedTotals[$expense->getCurrency()] ?? 0.0) + (float) $expense->getAmount();
+            $currency = $expense->getCurrency();
+            $amount = (float) $expense->getAmount();
+            if ($sarlMode) {
+                $amount = $currencyConverter->convert(
+                    $amount,
+                    $currency,
+                    $expense->getExchangeRateToMad(),
+                    $defaultExchangeRateToMad
+                );
+                $currency = 'MAD';
+            }
+            $displayedTotals[$currency] = ($displayedTotals[$currency] ?? 0.0) + $amount;
         }
 
         return $this->render('expense/index.html.twig', [
@@ -124,6 +153,7 @@ final class ExpenseController extends AbstractController
             'currentYearSummary' => $currentYearSummary,
             'availableSummaryYears' => $availableSummaryYears,
             'selectedSummaryYear' => $selectedSummaryYear,
+            'legalForm' => $company->getLegalForm(),
         ]);
     }
 
@@ -151,7 +181,9 @@ final class ExpenseController extends AbstractController
             $expense = $this->createExpenseDraftFrom($sourceExpense);
         }
 
-        $form = $this->createForm(ExpenseForm::class, $expense);
+        $form = $this->createForm(ExpenseForm::class, $expense, [
+            'sarl_mode' => $company->getLegalForm() === 'SARL_AU',
+        ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -164,6 +196,7 @@ final class ExpenseController extends AbstractController
         return $this->render('expense/new.html.twig', [
             'expense' => $expense,
             'form' => $form,
+            'legalForm' => $company->getLegalForm(),
         ]);
     }
 
@@ -182,7 +215,9 @@ final class ExpenseController extends AbstractController
     {
         $this->denyAccessUnlessCompanyOwns($expense);
 
-        $form = $this->createForm(ExpenseForm::class, $expense);
+        $form = $this->createForm(ExpenseForm::class, $expense, [
+            'sarl_mode' => $expense->getCompany()?->getLegalForm() === 'SARL_AU',
+        ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -195,6 +230,7 @@ final class ExpenseController extends AbstractController
         return $this->render('expense/edit.html.twig', [
             'expense' => $expense,
             'form' => $form,
+            'legalForm' => $expense->getCompany()?->getLegalForm(),
         ]);
     }
 
@@ -276,6 +312,7 @@ final class ExpenseController extends AbstractController
             ->setSpentAt($sourceExpense->getSpentAt())
             ->setLabel((string) $sourceExpense->getLabel())
             ->setAmount($sourceExpense->getAmount())
+            ->setRecoverableVatAmount($sourceExpense->getRecoverableVatAmount())
             ->setCurrency($sourceExpense->getCurrency())
             ->setCategory($sourceExpense->getCategory())
             ->setSupplier($sourceExpense->getSupplier())
@@ -289,6 +326,7 @@ final class ExpenseController extends AbstractController
             ->setSpentAt($spentAt)
             ->setLabel((string) $sourceExpense->getLabel())
             ->setAmount($sourceExpense->getAmount())
+            ->setRecoverableVatAmount($sourceExpense->getRecoverableVatAmount())
             ->setCurrency($sourceExpense->getCurrency())
             ->setCategory($sourceExpense->getCategory())
             ->setSupplier($sourceExpense->getSupplier())
@@ -330,7 +368,6 @@ final class ExpenseController extends AbstractController
      * @return array{
      *     year: int,
      *     ca: array<string, float>,
-     *     gainBeforeCharges: array<string, float>,
      *     expenses: array<string, float>,
      *     gainAfterCharges: array<string, float>
      * }
@@ -341,7 +378,10 @@ final class ExpenseController extends AbstractController
         PaymentRepository $paymentRepository,
         PrestationRepository $prestationRepository,
         \DateTimeImmutable $activityStartDate,
-        int $year
+        int $year,
+        bool $sarlMode,
+        float $defaultExchangeRateToMad,
+        MadCurrencyConverter $currencyConverter
     ): array {
         $yearStart = new \DateTimeImmutable($year.'-01-01 00:00:00');
         $yearEnd = new \DateTimeImmutable($year.'-12-31 23:59:59');
@@ -362,8 +402,22 @@ final class ExpenseController extends AbstractController
                 continue;
             }
 
-            $currency = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
-            $amount = (float) $payment->getAmount();
+            $sourceCurrency = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
+            $currency = $sarlMode ? 'MAD' : $sourceCurrency;
+            $amountTtc = (float) $payment->getAmount();
+            $amountHt = $amountTtc;
+            if ($sarlMode && $salesDocument && $salesDocument->getTotalTTC() > 0.0) {
+                $amountHt *= $salesDocument->getTotalHT() / $salesDocument->getTotalTTC();
+            }
+
+            $amount = $sarlMode
+                ? $currencyConverter->convert(
+                    $amountHt,
+                    $sourceCurrency,
+                    $payment->getExchangeRateToMad(),
+                    $defaultExchangeRateToMad
+                )
+                : (float) $payment->getAmount();
             $caByCurrency[$currency] = ($caByCurrency[$currency] ?? 0.0) + $amount;
             if ($salesDocument?->isExternalInvoice() === true) {
                 $externalInvoicesByCurrency[$currency] = ($externalInvoicesByCurrency[$currency] ?? 0.0) + $amount;
@@ -389,8 +443,12 @@ final class ExpenseController extends AbstractController
                 continue;
             }
 
-            $currency = $salesDocument->getResolvedCurrency();
-            $prestationsByCurrency[$currency] = ($prestationsByCurrency[$currency] ?? 0.0) + $prestation->getTotal();
+            $sourceCurrency = $salesDocument->getResolvedCurrency();
+            $currency = $sarlMode ? 'MAD' : $sourceCurrency;
+            $amount = $sarlMode
+                ? $currencyConverter->convert((float) $prestation->getTotal(), $sourceCurrency, null, $defaultExchangeRateToMad)
+                : (float) $prestation->getTotal();
+            $prestationsByCurrency[$currency] = ($prestationsByCurrency[$currency] ?? 0.0) + $amount;
         }
 
         $expensesByCurrency = [];
@@ -406,7 +464,12 @@ final class ExpenseController extends AbstractController
             ->getQuery()
             ->getArrayResult();
         foreach ($expenseRows as $row) {
-            $expensesByCurrency[(string) $row['currency']] = (float) $row['total'];
+            $sourceCurrency = (string) $row['currency'];
+            $currency = $sarlMode ? 'MAD' : $sourceCurrency;
+            $amount = $sarlMode
+                ? $currencyConverter->convert((float) $row['total'], $sourceCurrency, null, $defaultExchangeRateToMad)
+                : (float) $row['total'];
+            $expensesByCurrency[$currency] = ($expensesByCurrency[$currency] ?? 0.0) + $amount;
         }
 
         $currencies = array_unique(array_merge(
@@ -416,20 +479,17 @@ final class ExpenseController extends AbstractController
             array_keys($expensesByCurrency)
         ));
 
-        $gainBeforeChargesByCurrency = [];
         $gainAfterChargesByCurrency = [];
         foreach ($currencies as $currency) {
-            $gainBeforeCharges = ($caByCurrency[$currency] ?? 0.0)
+            $gainAfterChargesByCurrency[$currency] = ($caByCurrency[$currency] ?? 0.0)
                 - ($externalInvoicesByCurrency[$currency] ?? 0.0)
-                - ($prestationsByCurrency[$currency] ?? 0.0);
-            $gainBeforeChargesByCurrency[$currency] = $gainBeforeCharges;
-            $gainAfterChargesByCurrency[$currency] = $gainBeforeCharges - ($expensesByCurrency[$currency] ?? 0.0);
+                - ($prestationsByCurrency[$currency] ?? 0.0)
+                - ($expensesByCurrency[$currency] ?? 0.0);
         }
 
         return [
             'year' => $year,
             'ca' => $caByCurrency,
-            'gainBeforeCharges' => $gainBeforeChargesByCurrency,
             'expenses' => $expensesByCurrency,
             'gainAfterCharges' => $gainAfterChargesByCurrency,
         ];

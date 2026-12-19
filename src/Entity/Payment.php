@@ -25,7 +25,10 @@ class Payment
     private \DateTimeImmutable $date;
 
     #[ORM\Column(type: 'decimal', precision: 10, scale: 2)]
-    private string $amount; // Montant HT
+    private string $amount; // Montant encaisse TTC
+
+    #[ORM\Column(type: 'decimal', precision: 12, scale: 6, nullable: true)]
+    private ?string $exchangeRateToMad = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $method = null; // virement, chèque, espèces, etc.
@@ -116,6 +119,17 @@ class Payment
     public function setAmount(string $amount): static
     {
         $this->amount = $amount;
+        return $this;
+    }
+
+    public function getExchangeRateToMad(): ?string
+    {
+        return $this->exchangeRateToMad;
+    }
+
+    public function setExchangeRateToMad(?string $exchangeRateToMad): static
+    {
+        $this->exchangeRateToMad = $exchangeRateToMad;
         return $this;
     }
 

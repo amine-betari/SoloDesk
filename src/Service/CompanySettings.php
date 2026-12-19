@@ -12,6 +12,7 @@ class CompanySettings
     public const KEY_TAX_IMPOT_RATE = 'tax_impot_rate';
     public const KEY_ACTIVITY_START_DATE = 'activity_start_date';
     public const KEY_OVERDUE_DAYS = 'overdue_days';
+    public const KEY_DEFAULT_EXCHANGE_RATE_TO_MAD = 'default_exchange_rate_to_mad';
 
     public function __construct(
         private CompanySettingRepository $repository,

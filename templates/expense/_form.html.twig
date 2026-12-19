@@ -34,7 +34,7 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    {{ form_label(form.amount, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
+                    {{ form_label(form.amount, legalForm == 'SARL_AU' ? 'expense.amount_ttc'|trans : null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
                     {{ form_widget(form.amount, {'attr': {'class': 'mt-1 w-full rounded-md border-gray-300 bg-gray-50 text-gray-900'}}) }}
                     {{ form_errors(form.amount, {'attr': {'class': 'text-red-500 text-sm mt-1'}}) }}
                 </div>
@@ -49,6 +49,46 @@
                     {{ form_errors(form.supplier, {'attr': {'class': 'text-red-500 text-sm mt-1'}}) }}
                 </div>
             </div>
+
+            {% if form.recoverableVatAmount is defined %}
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        {{ form_label(form.recoverableVatAmount, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
+                        {{ form_widget(form.recoverableVatAmount, {'attr': {'class': 'mt-1 w-full rounded-md border-gray-300 bg-gray-50 text-gray-900'}}) }}
+                        <p class="mt-1 text-xs text-gray-500">{{ 'expense.recoverable_vat_help'|trans }}</p>
+                        {{ form_errors(form.recoverableVatAmount, {'attr': {'class': 'text-red-500 text-sm mt-1'}}) }}
+                    </div>
+                    <div>
+                        {{ form_label(form.paidAmount, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
+                        {{ form_widget(form.paidAmount, {'attr': {'class': 'mt-1 w-full rounded-md border-gray-300 bg-gray-50 text-gray-900'}}) }}
+                        {{ form_errors(form.paidAmount, {'attr': {'class': 'text-red-500 text-sm mt-1'}}) }}
+                        {% set totalAmount = expense.amount|default(0) %}
+                        {% set paidAmount = expense.paidAmount|default(0) %}
+                        {% if totalAmount > 0 and paidAmount >= totalAmount %}
+                            {% set paymentStatusClass = 'bg-green-100 text-green-800' %}
+                            {% set paymentStatusLabel = 'expense.paid'|trans %}
+                        {% elseif paidAmount > 0 %}
+                            {% set paymentStatusClass = 'bg-amber-100 text-amber-800' %}
+                            {% set paymentStatusLabel = 'expense.partially_paid'|trans %}
+                        {% else %}
+                            {% set paymentStatusClass = 'bg-gray-100 text-gray-700' %}
+                            {% set paymentStatusLabel = 'expense.unpaid'|trans %}
+                        {% endif %}
+                        <span class="inline-block mt-2 rounded-full px-2 py-1 text-xs font-semibold {{ paymentStatusClass }}">{{ paymentStatusLabel }}</span>
+                    </div>
+                    <div>
+                        {{ form_label(form.paidAt, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
+                        {{ form_widget(form.paidAt, {'attr': {'class': 'mt-1 w-full rounded-md border-gray-300 bg-gray-50 text-gray-900'}}) }}
+                        {{ form_errors(form.paidAt, {'attr': {'class': 'text-red-500 text-sm mt-1'}}) }}
+                    </div>
+                    <div>
+                        {{ form_label(form.exchangeRateToMad, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
+                        {{ form_widget(form.exchangeRateToMad, {'attr': {'class': 'mt-1 w-full rounded-md border-gray-300 bg-gray-50 text-gray-900'}}) }}
+                        <p class="mt-1 text-xs text-gray-500">{{ 'expense.exchange_rate_help'|trans }}</p>
+                        {{ form_errors(form.exchangeRateToMad, {'attr': {'class': 'text-red-500 text-sm mt-1'}}) }}
+                    </div>
+                </div>
+            {% endif %}
 
             <div>
                 {{ form_label(form.notes, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}

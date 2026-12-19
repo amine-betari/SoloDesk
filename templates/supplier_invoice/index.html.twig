@@ -1,0 +1,44 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ 'supplier_invoice.title'|trans }}{% endblock %}
+
+{% block body %}
+    <div class="max-w-7xl mx-auto p-6 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl sm:text-4xl font-bold">{{ 'supplier_invoice.title'|trans }}</h1>
+                <p class="text-gray-400 mt-2">{{ 'supplier_invoice.subtitle'|trans }}</p>
+            </div>
+            <a href="{{ path('app_supplier_invoice_new') }}" class="px-5 py-3 rounded-md bg-emerald-500 text-white font-semibold">{{ 'supplier_invoice.new'|trans }}</a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+            <div class="rounded-xl bg-[#1F2732] border border-[#2A3747] p-5"><div class="text-xs text-gray-400 uppercase">{{ 'supplier_invoice.total_count'|trans }}</div><div class="text-2xl font-bold mt-2">{{ pagination.total }}</div></div>
+            {% for currency, totals in totalsByCurrency %}
+                <div class="rounded-xl bg-[#1F2732] border border-[#2A3747] p-5">
+                    <div class="text-xs text-gray-400 uppercase">{{ 'supplier_invoice.total_ht'|trans }} / {{ currency }}</div>
+                    <div class="text-xl font-bold mt-2">{{ totals.ht|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
+                    <div class="text-sm text-cyan-300 mt-1">{{ 'supplier_invoice.total_vat'|trans }} : {{ totals.vat|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
+                    <div class="text-sm text-gray-300 mt-1">{{ 'supplier_invoice.total_ttc'|trans }} : {{ totals.ttc|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <form method="get" class="bg-white rounded-xl p-5 mb-6 text-gray-900 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div><label class="block text-sm font-medium mb-1">{{ 'search'|trans }}</label><input name="q" value="{{ q }}" class="w-full rounded-md border-gray-300" placeholder="{{ 'supplier_invoice.search_placeholder'|trans }}"></div>
+            <div><label class="block text-sm font-medium mb-1">{{ 'supplier_invoice.status'|trans }}</label><select name="status" class="w-full rounded-md border-gray-300"><option value="">{{ 'common.all'|trans }}</option>{% for item in statuses %}<option value="{{ item }}" {% if status == item %}selected{% endif %}>{{ ('supplier_invoice.status_' ~ item)|trans }}</option>{% endfor %}</select></div>
+            <button class="px-4 py-2 rounded-md bg-blue-600 text-white font-semibold">{{ 'search'|trans }}</button>
+        </form>
+
+        <div class="bg-white rounded-xl overflow-x-auto text-gray-900">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50"><tr><th class="p-4 text-left">{{ 'supplier_invoice.invoice_number'|trans }}</th><th class="p-4 text-left">{{ 'supplier_invoice.supplier'|trans }}</th><th class="p-4 text-left">{{ 'supplier_invoice.issue_date'|trans }}</th><th class="p-4 text-left">{{ 'supplier_invoice.total_ttc'|trans }}</th><th class="p-4 text-left">{{ 'supplier_invoice.status'|trans }}</th><th class="p-4 text-left">{{ 'table.actions'|trans }}</th></tr></thead>
+                <tbody>
+                {% for invoice in pagination.items %}
+                    <tr class="border-t border-gray-100 hover:bg-gray-50"><td class="p-4 font-semibold">{{ invoice.invoiceNumber }}</td><td class="p-4">{{ invoice.supplier }}</td><td class="p-4">{{ invoice.issueDate|date('d/m/Y') }}</td><td class="p-4 font-semibold">{{ invoice.totalTtc|format_currency(invoice.currency, app.request.locale ?: 'fr_FR') }}</td><td class="p-4"><span class="rounded-full px-2 py-1 text-xs font-semibold {% if invoice.status == 'paid' %}bg-emerald-100 text-emerald-700{% elseif invoice.status == 'partially_paid' %}bg-amber-100 text-amber-700{% else %}bg-gray-100 text-gray-700{% endif %}">{{ ('supplier_invoice.status_' ~ invoice.status)|trans }}</span></td><td class="p-4 whitespace-nowrap"><a href="{{ path('app_supplier_invoice_show', {'id': invoice.id}) }}" class="px-3 py-1.5 rounded bg-gray-100">{{ 'actions.view'|trans }}</a> <a href="{{ path('app_supplier_invoice_edit', {'id': invoice.id}) }}" class="px-3 py-1.5 rounded bg-blue-600 text-white">{{ 'actions.edit'|trans }}</a></td></tr>
+                {% else %}<tr><td colspan="6" class="p-8 text-center text-gray-500">{{ 'supplier_invoice.none'|trans }}</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

@@ -39,6 +39,20 @@
                     <h2 class="text-gray-500 font-semibold mb-2">{{ 'expense.supplier'|trans }}</h2>
                     <p class="text-gray-900">{{ expense.supplier ?: 'common.dash'|trans }}</p>
                 </div>
+                {% if expense.company.legalForm == 'SARL_AU' %}
+                    <div class="bg-white p-6 rounded-2xl shadow-md">
+                        <h2 class="text-gray-500 font-semibold mb-2">{{ 'expense.payment_status'|trans }}</h2>
+                        <p class="text-gray-900">{{ expense.paidAt ? 'expense.paid'|trans : 'expense.unpaid'|trans }}</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-md">
+                        <h2 class="text-gray-500 font-semibold mb-2">{{ 'expense.paid_amount'|trans }}</h2>
+                        <p class="text-gray-900">{{ expense.paidAmount|format_currency(expense.currency, app.request.locale ?: 'fr_FR') }}</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-md">
+                        <h2 class="text-gray-500 font-semibold mb-2">{{ 'expense.paid_at'|trans }}</h2>
+                        <p class="text-gray-900">{{ expense.paidAt ? expense.paidAt|date('d/m/Y') : 'common.dash'|trans }}</p>
+                    </div>
+                {% endif %}
                 <div class="bg-white p-6 rounded-2xl shadow-md md:col-span-2">
                     <h2 class="text-gray-500 font-semibold mb-2">{{ 'expense.notes'|trans }}</h2>
                     <p class="text-gray-900 whitespace-pre-line">{{ expense.notes ?: 'common.dash'|trans }}</p>

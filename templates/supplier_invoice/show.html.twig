@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ 'supplier_invoice.details_title'|trans }}{% endblock %}
+
+{% block body %}
+    <div class="max-w-5xl mx-auto p-6 sm:p-8 text-gray-900">
+        <div class="bg-white rounded-2xl p-6 sm:p-8">
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-4 mb-8"><div><h1 class="text-3xl font-bold">{{ invoice.invoiceNumber }}</h1><p class="text-gray-500 mt-1">{{ invoice.supplier }}</p></div><div class="flex gap-2"><a href="{{ path('app_supplier_invoice_index') }}" class="px-4 py-2 rounded bg-gray-100">{{ 'actions.back'|trans }}</a><a href="{{ path('app_supplier_invoice_edit', {'id': invoice.id}) }}" class="px-4 py-2 rounded bg-blue-600 text-white">{{ 'actions.edit'|trans }}</a></div></div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4"><div><strong>{{ 'supplier_invoice.issue_date'|trans }}</strong><p>{{ invoice.issueDate|date('d/m/Y') }}</p></div><div><strong>{{ 'supplier_invoice.due_date'|trans }}</strong><p>{{ invoice.dueDate ? invoice.dueDate|date('d/m/Y') : 'common.dash'|trans }}</p></div><div><strong>{{ 'supplier_invoice.status'|trans }}</strong><p>{{ ('supplier_invoice.status_' ~ invoice.status)|trans }}</p></div></div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8"><div><strong>{{ 'supplier_invoice.amount_ht'|trans }}</strong><p>{{ invoice.amountHt|format_currency(invoice.currency, app.request.locale ?: 'fr_FR') }}</p></div><div><strong>{{ 'supplier_invoice.vat_amount'|trans }}</strong><p>{{ invoice.vatAmount|format_currency(invoice.currency, app.request.locale ?: 'fr_FR') }}</p></div><div><strong>{{ 'supplier_invoice.total_ttc'|trans }}</strong><p class="font-bold">{{ invoice.totalTtc|format_currency(invoice.currency, app.request.locale ?: 'fr_FR') }}</p></div></div>
+            <div class="mt-8"><strong>{{ 'supplier_invoice.paid_amount'|trans }}</strong><p>{{ invoice.paidAmount|format_currency(invoice.currency, app.request.locale ?: 'fr_FR') }}{% if invoice.paidAt %} - {{ invoice.paidAt|date('d/m/Y') }}{% endif %}</p></div>
+            {% if invoice.attachmentPath %}<div class="mt-8"><a class="text-blue-600 underline" href="{{ asset(invoice.attachmentPath) }}" target="_blank">{{ invoice.attachmentOriginalName ?: 'supplier_invoice.attachment'|trans }}</a></div>{% endif %}
+            {% if invoice.notes %}<div class="mt-8"><strong>{{ 'supplier_invoice.notes'|trans }}</strong><p class="whitespace-pre-line mt-1">{{ invoice.notes }}</p></div>{% endif %}
+        </div>
+    </div>
+{% endblock %}

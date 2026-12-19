@@ -9,6 +9,7 @@ use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;
+use Symfony\Component\Form\Extension\Core\Type\NumberType;
 
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -51,6 +52,19 @@ class PaymentForm extends AbstractType
             'label' => 'payment.invoice_reference_optional'
             ]);
 
+        if ($options['sarl_mode']) {
+            $builder->add('exchangeRateToMad', NumberType::class, [
+                'label' => 'payment.exchange_rate_to_mad',
+                'scale' => 6,
+                'required' => false,
+                'html5' => true,
+                'attr' => [
+                    'step' => '0.000001',
+                    'min' => '0.000001',
+                ],
+            ]);
+        }
+
         $builder
               ->add('salesDocument', InvoiceAutocompleteField::class, [
                   'required' => false,
@@ -62,11 +76,13 @@ class PaymentForm extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => Payment::class,
+            'sarl_mode' => false,
             // Validation personnalisée au niveau du formulaire
             'constraints' => [
                 new Assert\Callback([$this, 'validateProjectOrSalesDocument']),
             ],
         ]);
+        $resolver->setAllowedTypes('sarl_mode', 'bool');
     }
 
     public function validateProjectOrSalesDocument(Payment $payment, $context)

@@ -24,6 +24,15 @@
                 <p class="text-xs text-gray-500">{{ 'settings.rate_help'|trans }}</p>
             </div>
 
+            {% if form.defaultExchangeRateToMad is defined %}
+                <div class="space-y-2">
+                    {{ form_label(form.defaultExchangeRateToMad, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
+                    {{ form_widget(form.defaultExchangeRateToMad, {'attr': {'class': 'mt-1 w-full rounded-md border-gray-300 bg-white text-gray-900'}}) }}
+                    {{ form_errors(form.defaultExchangeRateToMad) }}
+                    <p class="text-xs text-gray-500">{{ 'settings.default_exchange_rate_help'|trans }}</p>
+                </div>
+            {% endif %}
+
             <div class="space-y-2">
                 {{ form_label(form.activityStartDate, null, {'label_attr': {'class': 'block text-sm font-medium text-gray-700'}}) }}
                 {{ form_widget(form.activityStartDate, {'attr': {'class': 'mt-1 w-full rounded-md border-gray-300 bg-white text-gray-900'}}) }}

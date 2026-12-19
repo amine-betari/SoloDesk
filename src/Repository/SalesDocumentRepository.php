@@ -124,6 +124,36 @@ class SalesDocumentRepository extends ServiceEntityRepository
     /**
      * @return SalesDocument[]
      */
+    public function findInvoicesForVatReport(
+        Company $company,
+        \DateTimeInterface $startDate,
+        \DateTimeInterface $endDate
+    ): array {
+        return $this->createQueryBuilder('s')
+            ->addSelect('items')
+            ->leftJoin('s.salesDocumentItems', 'items')
+            ->andWhere('s.company = :company')
+            ->andWhere('s.type = :type')
+            ->andWhere('s.status IN (:statuses)')
+            ->andWhere('COALESCE(s.invoiceDate, s.createdAt) >= :startDate')
+            ->andWhere('COALESCE(s.invoiceDate, s.createdAt) < :endDate')
+            ->setParameter('company', $company)
+            ->setParameter('type', SalesDocument::TYPE_INVOICE)
+            ->setParameter('statuses', [
+                InvoiceStatus::SENT,
+                InvoiceStatus::PARTIALLY_PAID,
+                InvoiceStatus::PAID,
+            ])
+            ->setParameter('startDate', $startDate)
+            ->setParameter('endDate', $endDate)
+            ->orderBy('s.invoiceDate', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return SalesDocument[]
+     */
     public function findSentEstimatesIssuedBefore(Company $company, \DateTimeInterface $cutoffDate): array
     {
         return $this->createQueryBuilder('s')

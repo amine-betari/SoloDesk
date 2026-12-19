@@ -53,6 +53,16 @@ final class SalesDocumentController extends AbstractController
         $page = max(1, $request->query->getInt('page', 1));
         $limit = 30;
         $session = $request->getSession();
+        $documentType = $request->query->get('document_type');
+        if (!in_array($documentType, [SalesDocument::TYPE_ESTIMATE, SalesDocument::TYPE_INVOICE], true)) {
+            $documentType = null;
+        }
+
+        if ($documentType !== null) {
+            $storedFilters = $session->get('document_sales_filter', []);
+            $storedFilters['type'] = $documentType;
+            $session->set('document_sales_filter', $storedFilters);
+        }
 
         // Search Form
         $filterForm = $this->createForm(SalesDocumentFilterForm::class);
@@ -84,7 +94,12 @@ final class SalesDocumentController extends AbstractController
 
         // Redirection si reset
         if ($filterForm->isSubmitted() && $filterForm->get('reset')->isClicked()) {
-            return $this->redirectToRoute('app_sales_document_index');
+            return $this->redirectToRoute('app_sales_document_index', $documentType ? ['document_type' => $documentType] : []);
+        }
+
+        if ($documentType !== null) {
+            $qb->andWhere('s.type = :documentType')
+                ->setParameter('documentType', $documentType);
         }
 
         $pagination = $paginator->paginate($qb, $page, $limit);
@@ -105,6 +120,7 @@ final class SalesDocumentController extends AbstractController
             'overdueInvoices' => $overdueInvoices,
             'overdueDays' => $overdueDays,
             'invoiceProgressByDocumentId' => $invoiceProgressByDocumentId,
+            'documentType' => $documentType,
         ]);
     }
 

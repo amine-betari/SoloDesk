@@ -23,14 +23,23 @@ class SettingsController extends AbstractController
         $defaultRate = 0.01;
         $defaultStart = new \DateTimeImmutable('2017-01-01');
         $defaultOverdueDays = 45;
+        $defaultExchangeRateToMad = 11.08;
+        $isSarl = $company->getLegalForm() === 'SARL_AU';
 
         $data = [
             'taxImpotRate' => $settings->getFloat($company, CompanySettings::KEY_TAX_IMPOT_RATE, $defaultRate) * 100,
             'activityStartDate' => $settings->getDate($company, CompanySettings::KEY_ACTIVITY_START_DATE, $defaultStart),
             'overdueDays' => $settings->getInt($company, CompanySettings::KEY_OVERDUE_DAYS, $defaultOverdueDays),
         ];
+        if ($isSarl) {
+            $data['defaultExchangeRateToMad'] = $settings->getFloat(
+                $company,
+                CompanySettings::KEY_DEFAULT_EXCHANGE_RATE_TO_MAD,
+                $defaultExchangeRateToMad
+            );
+        }
 
-        $form = $this->createForm(SettingsForm::class, $data);
+        $form = $this->createForm(SettingsForm::class, $data, ['sarl_mode' => $isSarl]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -43,6 +52,13 @@ class SettingsController extends AbstractController
             $settings->setFloat($company, CompanySettings::KEY_TAX_IMPOT_RATE, $rateDecimal);
             $settings->setDate($company, CompanySettings::KEY_ACTIVITY_START_DATE, $startDate);
             $settings->setInt($company, CompanySettings::KEY_OVERDUE_DAYS, $overdueDays);
+            if ($isSarl) {
+                $settings->setFloat(
+                    $company,
+                    CompanySettings::KEY_DEFAULT_EXCHANGE_RATE_TO_MAD,
+                    (float) ($payload['defaultExchangeRateToMad'] ?? $defaultExchangeRateToMad)
+                );
+            }
 
             $this->addFlash('success', 'Paramètres enregistrés.');
             return $this->redirectToRoute('app_settings');

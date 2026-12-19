@@ -69,12 +69,53 @@ class ExpenseForm extends AbstractType
                     'rows' => 4,
                 ],
             ]);
+
+        if ($options['sarl_mode']) {
+            $builder
+                ->add('recoverableVatAmount', NumberType::class, [
+                    'label' => 'expense.recoverable_vat_amount',
+                    'scale' => 2,
+                    'required' => false,
+                    'html5' => true,
+                    'attr' => [
+                        'step' => '0.01',
+                        'min' => '0',
+                    ],
+                ])
+                ->add('paidAmount', NumberType::class, [
+                    'label' => 'expense.paid_amount',
+                    'scale' => 2,
+                    'required' => false,
+                    'html5' => true,
+                    'attr' => [
+                        'step' => '0.01',
+                        'min' => '0',
+                    ],
+                ])
+                ->add('paidAt', DateType::class, [
+                    'label' => 'expense.paid_at',
+                    'widget' => 'single_text',
+                    'required' => false,
+                ])
+                ->add('exchangeRateToMad', NumberType::class, [
+                    'label' => 'expense.exchange_rate_to_mad',
+                    'scale' => 6,
+                    'required' => false,
+                    'html5' => true,
+                    'attr' => [
+                        'step' => '0.000001',
+                        'min' => '0.000001',
+                    ],
+                ]);
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
             'data_class' => Expense::class,
+            'sarl_mode' => false,
         ]);
+        $resolver->setAllowedTypes('sarl_mode', 'bool');
     }
 }

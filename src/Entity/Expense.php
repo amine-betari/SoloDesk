@@ -44,6 +44,18 @@ class Expense
     #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
     private string $amount = '0.00';
 
+    #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
+    private string $recoverableVatAmount = '0.00';
+
+    #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
+    private string $paidAmount = '0.00';
+
+    #[ORM\Column(type: Types::DECIMAL, precision: 12, scale: 6, nullable: true)]
+    private ?string $exchangeRateToMad = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $paidAt = null;
+
     #[ORM\Column(length: 3)]
     private string $currency = 'MAD';
 
@@ -109,6 +121,54 @@ class Expense
     public function setAmount(string $amount): static
     {
         $this->amount = $amount;
+
+        return $this;
+    }
+
+    public function getRecoverableVatAmount(): string
+    {
+        return $this->recoverableVatAmount;
+    }
+
+    public function setRecoverableVatAmount(string $recoverableVatAmount): static
+    {
+        $this->recoverableVatAmount = $recoverableVatAmount;
+
+        return $this;
+    }
+
+    public function getPaidAmount(): string
+    {
+        return $this->paidAmount;
+    }
+
+    public function setPaidAmount(string $paidAmount): static
+    {
+        $this->paidAmount = $paidAmount;
+
+        return $this;
+    }
+
+    public function getExchangeRateToMad(): ?string
+    {
+        return $this->exchangeRateToMad;
+    }
+
+    public function setExchangeRateToMad(?string $exchangeRateToMad): static
+    {
+        $this->exchangeRateToMad = $exchangeRateToMad;
+
+        return $this;
+    }
+
+    public function getPaidAt(): ?\DateTimeImmutable
+    {
+        return $this->paidAt;
+    }
+
+    public function setPaidAt(?\DateTimeImmutable $paidAt): static
+    {
+        $this->paidAt = $paidAt;
 
         return $this;
     }

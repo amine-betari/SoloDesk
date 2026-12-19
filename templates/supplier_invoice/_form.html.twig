@@ -1,0 +1,55 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <div class="max-w-6xl mx-auto p-6 sm:p-8">
+        <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-8 text-gray-900">
+            <h1 class="text-3xl font-bold mb-6">{{ title|trans }}</h1>
+            {{ form_start(form, {'attr': {'class': 'space-y-6', 'enctype': 'multipart/form-data'}}) }}
+                <fieldset class="border border-gray-200 rounded-xl p-5">
+                    <legend class="px-2 text-xl font-semibold">{{ 'supplier_invoice.information'|trans }}</legend>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>{{ form_row(form.supplier) }}</div>
+                        <div>{{ form_row(form.invoiceNumber) }}</div>
+                        <div>{{ form_row(form.issueDate) }}</div>
+                        <div>{{ form_row(form.dueDate) }}</div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="border border-gray-200 rounded-xl p-5">
+                    <legend class="px-2 text-xl font-semibold">{{ 'supplier_invoice.amounts'|trans }}</legend>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {{ form_row(form.amountHt) }}
+                        {{ form_row(form.vatAmount) }}
+                        <div>
+                            <label class="block font-medium mb-1">{{ 'supplier_invoice.total_ttc'|trans }}</label>
+                            <div class="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 font-semibold text-blue-900">
+                                {{ (invoice.amountHt + invoice.vatAmount)|format_currency(invoice.currency, app.request.locale ?: 'fr_FR') }}
+                            </div>
+                            <p class="mt-1 text-xs text-gray-500">{{ 'supplier_invoice.total_help'|trans }}</p>
+                        </div>
+                        {{ form_row(form.currency) }}
+                        {{ form_row(form.exchangeRateToMad) }}
+                    </div>
+                </fieldset>
+
+                <fieldset class="border border-gray-200 rounded-xl p-5">
+                    <legend class="px-2 text-xl font-semibold">{{ 'supplier_invoice.payment'|trans }}</legend>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {{ form_row(form.paidAmount) }}
+                        {{ form_row(form.paidAt) }}
+                    </div>
+                </fieldset>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {{ form_row(form.attachment) }}
+                    {{ form_row(form.notes) }}
+                </div>
+
+                <div class="flex justify-end gap-3">
+                    <a href="{{ path('app_supplier_invoice_index') }}" class="px-4 py-2 rounded-md bg-gray-100 text-gray-800">{{ 'actions.cancel'|trans }}</a>
+                    <button class="px-5 py-2 rounded-md bg-blue-600 text-white font-semibold hover:bg-blue-700">{{ 'actions.save'|trans }}</button>
+                </div>
+            {{ form_end(form) }}
+        </div>
+    </div>
+{% endblock %}

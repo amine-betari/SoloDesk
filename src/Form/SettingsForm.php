@@ -31,12 +31,24 @@ class SettingsForm extends AbstractType
                 'required' => true,
                 'attr' => ['min' => 1],
             ]);
+
+        if ($options['sarl_mode']) {
+            $builder->add('defaultExchangeRateToMad', NumberType::class, [
+                'label' => 'settings.default_exchange_rate_to_mad',
+                'required' => true,
+                'scale' => 6,
+                'html5' => true,
+                'attr' => ['step' => '0.000001', 'min' => '0.000001'],
+            ]);
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
             'data_class' => null,
+            'sarl_mode' => false,
         ]);
+        $resolver->setAllowedTypes('sarl_mode', 'bool');
     }
 }

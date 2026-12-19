@@ -38,14 +38,16 @@
             {# Formulaire de filtre clair #}
             {% include 'components/_filter_sales_document_form.html.twig' with {
                 'form': filterForm,
-                'action': path('app_sales_document_index')
+                'action': path('app_sales_document_index', documentType ? {'document_type': documentType} : {})
             } %}
 
-            {% include 'components/_overdue_invoices_list.html.twig' with {
-                invoices: overdueInvoices,
-                overdueDays: overdueDays,
-                showProject: true
-            } %}
+            {% if documentType != 'estimate' %}
+                {% include 'components/_overdue_invoices_list.html.twig' with {
+                    invoices: overdueInvoices,
+                    overdueDays: overdueDays,
+                    showProject: true
+                } %}
+            {% endif %}
 
             {% if pagination.items is not empty %}
                 <div class="overflow-x-auto table-responsive rounded-2xl border border-gray-200 bg-white shadow-lg">
@@ -162,7 +164,7 @@
                     </p>
                     <div class="flex flex-wrap gap-2">
                         {% for i in 1..pagination.pages %}
-                            <a href="{{ path('app_sales_document_index', {page: i}) }}"
+                            <a href="{{ path('app_sales_document_index', documentType ? {'page': i, 'document_type': documentType} : {'page': i}) }}"
                                class="px-3 py-1.5 rounded-lg text-sm font-medium {{ i == pagination.page ? 'bg-blue-600 text-white' : 'bg-[#223044] text-gray-200 hover:bg-[#2E415B]' }}">
                                 {{ i }}
                             </a>

@@ -3,11 +3,14 @@ namespace App\Controller;
 
 use App\Repository\ClientRepository;
 use App\Repository\EstimateRepository;
+use App\Repository\ExpenseRepository;
 use App\Repository\PaymentRepository;
 use App\Repository\ProjectRepository;
 use App\Repository\SalesDocumentRepository;
+use App\Repository\SupplierInvoiceRepository;
 use App\Service\BillingCollectionComparison;
 use App\Service\DashboardNotificationProvider;
+use App\Service\MadCurrencyConverter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -516,11 +519,13 @@ class HomeController extends AbstractController
 
             $devise = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
 
-            $totauxParDevise[$devise] = ($totauxParDevise[$devise] ?? 0) + $payment->getAmount();
+            $totauxParDevise[$devise] = ($totauxParDevise[$devise] ?? 0)
+                + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
 
             if ($salesDocument && $salesDocument->isExternalInvoice()) {
                 $totauxParDeviseExternesAnnee[$devise] =
-                    ($totauxParDeviseExternesAnnee[$devise] ?? 0) + $payment->getAmount();
+                    ($totauxParDeviseExternesAnnee[$devise] ?? 0)
+                    + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
             }
         }
 
@@ -553,13 +558,15 @@ class HomeController extends AbstractController
             $year = (int) $paymentDate->format('Y');
 
             $totauxParDeviseGlobal[$devise] =
-                ($totauxParDeviseGlobal[$devise] ?? 0) + $payment->getAmount();
+                ($totauxParDeviseGlobal[$devise] ?? 0)
+                + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
             $totauxParAnneeParDevise[$devise][$year] =
                 ($totauxParAnneeParDevise[$devise][$year] ?? 0) + $payment->getAmount();
 
             if ($salesDocument && $salesDocument->isExternalInvoice()) {
                 $totauxParDeviseGlobalExternes[$devise] =
-                    ($totauxParDeviseGlobalExternes[$devise] ?? 0) + $payment->getAmount();
+                ($totauxParDeviseGlobalExternes[$devise] ?? 0)
+                + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
                 $totauxExternesParAnneeParDevise[$devise][$year] =
                     ($totauxExternesParAnneeParDevise[$devise][$year] ?? 0) + $payment->getAmount();
             }
@@ -710,7 +717,8 @@ class HomeController extends AbstractController
             $devise = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
 
             $totauxParDeviseN1[$devise] =
-                ($totauxParDeviseN1[$devise] ?? 0) + $payment->getAmount();
+                ($totauxParDeviseN1[$devise] ?? 0)
+                + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
         }
         $caAnneePrecedenteAffichage = [];
         foreach ($totauxParDeviseN1 as $devise => $montant) {
@@ -809,9 +817,13 @@ class HomeController extends AbstractController
     #[Route('/stats/ca/annuel', name: 'stats_ca_annuel')]
     public function caParAnnee(
         PaymentRepository $paymentRepository,
+        SalesDocumentRepository $salesDocumentRepository,
+        ExpenseRepository $expenseRepository,
+        SupplierInvoiceRepository $supplierInvoiceRepository,
         ChartBuilderInterface $chartBuilder,
         Request $request,
-        CompanySettings $settings
+        CompanySettings $settings,
+        MadCurrencyConverter $currencyConverter
     ): Response {
         $company = $this->getUser()?->getCompany();
         if (!$company) {
@@ -845,7 +857,7 @@ class HomeController extends AbstractController
             $devise = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
             $key = $client->getName() . ' (' . $devise . ')';
 
-            $amount = $payment->getAmount();
+            $amount = $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
             $revenusParClient[$key] = ($revenusParClient[$key] ?? 0) + $amount;
             $totauxParDevise[$devise] = ($totauxParDevise[$devise] ?? 0) + $amount;
         }
@@ -861,7 +873,10 @@ class HomeController extends AbstractController
                     'data' => array_values($revenusParClient),
                 ]],
             ]);
-            $chart->setOptions(['plugins' => ['legend' => ['position' => 'right']]]);
+            $chart->setOptions([
+                'maintainAspectRatio' => false,
+                'plugins' => ['legend' => ['position' => 'right']],
+            ]);
         }
 
         $fmt = new NumberFormatter('fr_FR', NumberFormatter::DECIMAL);
@@ -876,6 +891,69 @@ class HomeController extends AbstractController
             $impotsAffichage[] = $fmt->format($montant * $taxImpotRate) . ' ' . $devise;
         }
         $impotsTexte = $impotsAffichage ? implode(' • ', $impotsAffichage) : '0';
+
+        $estimatedResultBeforeIsTexte = null;
+        $estimatedIsTexte = null;
+        $estimatedResultAfterIsTexte = null;
+        if ($company->getLegalForm() === 'SARL_AU') {
+            $defaultExchangeRateToMad = $settings->getFloat(
+                $company,
+                CompanySettings::KEY_DEFAULT_EXCHANGE_RATE_TO_MAD,
+                11.08
+            );
+            $caHtMad = 0.0;
+            foreach ($payments as $payment) {
+                $paymentDate = $payment->getDate();
+                if (!$paymentDate || $paymentDate < $startDate || $paymentDate->format('Y') !== $anneeSelectionnee) {
+                    continue;
+                }
+
+                $salesDocument = $payment->getSalesDocument();
+                $project = $salesDocument?->getProject();
+                $client = $salesDocument?->getClient() ?? $project?->getClient();
+                if (!$client) {
+                    continue;
+                }
+
+                $sourceCurrency = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
+                $amountHt = $this->getReportAmount($payment, true);
+                $caHtMad += $currencyConverter->convert(
+                    $amountHt,
+                    $sourceCurrency,
+                    $payment->getExchangeRateToMad(),
+                    $defaultExchangeRateToMad
+                );
+            }
+
+            $yearStart = new \DateTimeImmutable($anneeSelectionnee.'-01-01 00:00:00');
+            $yearEnd = new \DateTimeImmutable($anneeSelectionnee.'-12-31 23:59:59');
+            $expenseRows = $expenseRepository->createQueryBuilder('e')
+                ->andWhere('e.company = :company')
+                ->andWhere('e.spentAt >= :start')
+                ->andWhere('e.spentAt <= :end')
+                ->setParameter('company', $company)
+                ->setParameter('start', $yearStart)
+                ->setParameter('end', $yearEnd)
+                ->getQuery()
+                ->getResult();
+
+            $chargesMad = 0.0;
+            foreach ($expenseRows as $expense) {
+                $chargesMad += $currencyConverter->convert(
+                    (float) $expense->getAmount(),
+                    $expense->getCurrency(),
+                    $expense->getExchangeRateToMad(),
+                    $defaultExchangeRateToMad
+                );
+            }
+
+            $estimatedResultBeforeIs = $caHtMad - $chargesMad;
+            $estimatedIs = max(0.0, $estimatedResultBeforeIs * $taxImpotRate);
+            $estimatedResultAfterIs = $estimatedResultBeforeIs - $estimatedIs;
+            $estimatedResultBeforeIsTexte = $fmt->format($estimatedResultBeforeIs).' MAD';
+            $estimatedIsTexte = $fmt->format($estimatedIs).' MAD';
+            $estimatedResultAfterIsTexte = $fmt->format($estimatedResultAfterIs).' MAD';
+        }
 
         $totauxParDeviseGlobal = [];
         $totauxParDeviseGlobalExternes = [];
@@ -894,11 +972,13 @@ class HomeController extends AbstractController
             $devise = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
 
             $totauxParDeviseGlobal[$devise] =
-                ($totauxParDeviseGlobal[$devise] ?? 0) + $payment->getAmount();
+                ($totauxParDeviseGlobal[$devise] ?? 0)
+                + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
 
             if ($salesDocument && $salesDocument->isExternalInvoice()) {
                 $totauxParDeviseGlobalExternes[$devise] =
-                    ($totauxParDeviseGlobalExternes[$devise] ?? 0) + $payment->getAmount();
+                    ($totauxParDeviseGlobalExternes[$devise] ?? 0)
+                    + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
             }
         }
 
@@ -940,7 +1020,8 @@ class HomeController extends AbstractController
 
             $devise = $client->getCurrency() ?? $project?->getCurrency() ?? 'EUR';
             $totauxParDeviseN1[$devise] =
-                ($totauxParDeviseN1[$devise] ?? 0) + $payment->getAmount();
+                ($totauxParDeviseN1[$devise] ?? 0)
+                + $this->getReportAmount($payment, $company->getLegalForm() === 'SARL_AU');
         }
 
         $caAnneePrecedenteAffichage = [];
@@ -949,6 +1030,92 @@ class HomeController extends AbstractController
         }
         $caAnneePrecedenteTexte =
             $caAnneePrecedenteAffichage ? implode(' • ', $caAnneePrecedenteAffichage) : '0';
+
+        $vatReport = [];
+        if ($company->getLegalForm() === 'SARL_AU') {
+            $yearStart = new \DateTimeImmutable($anneeSelectionnee.'-01-01 00:00:00');
+            $yearEnd = $yearStart->modify('+1 year');
+            $quarterLabels = [
+                'T1' => 'Janv - Mars',
+                'T2' => 'Avril - Juin',
+                'T3' => 'Juil - Sept',
+                'T4' => 'Oct - Déc',
+            ];
+
+            foreach ($quarterLabels as $quarter => $label) {
+                $vatReport[$quarter] = [
+                    'label' => $label,
+                    'collected' => [],
+                    'recoverable' => [],
+                    'net' => [],
+                ];
+            }
+
+            foreach ($paymentRepository->findPaymentsForBillingComparison($company, $yearStart, $yearEnd) as $payment) {
+                $invoice = $payment->getSalesDocument();
+                if (!$invoice) {
+                    continue;
+                }
+
+                $quarter = 'T'.(int) ceil((int) $payment->getDate()->format('m') / 3);
+                $currency = $invoice->getResolvedCurrency();
+                $invoiceTotalTtc = $invoice->getTotalTTC();
+                $invoiceVatAmount = max(0.0, $invoiceTotalTtc - $invoice->getTotalHT());
+                $paidAmount = min((float) $payment->getAmount(), $invoiceTotalTtc);
+                $vatAmount = $invoiceTotalTtc > 0.0
+                    ? $paidAmount * ($invoiceVatAmount / $invoiceTotalTtc)
+                    : 0.0;
+                $vatReport[$quarter]['collected'][$currency] =
+                    ($vatReport[$quarter]['collected'][$currency] ?? 0.0) + $vatAmount;
+            }
+
+            foreach ($expenseRepository->findExpensesForVatReport($company, $yearStart, $yearEnd) as $expense) {
+                $paidAt = $expense->getPaidAt();
+                if (!$paidAt) {
+                    continue;
+                }
+
+                $quarter = 'T'.(int) ceil((int) $paidAt->format('m') / 3);
+                $currency = $expense->getCurrency();
+                $expenseAmount = (float) $expense->getAmount();
+                $paidAmount = (float) $expense->getPaidAmount();
+                $paymentRatio = $expenseAmount > 0.0
+                    ? min(1.0, $paidAmount / $expenseAmount)
+                    : 0.0;
+                $vatReport[$quarter]['recoverable'][$currency] =
+                    ($vatReport[$quarter]['recoverable'][$currency] ?? 0.0)
+                    + ((float) $expense->getRecoverableVatAmount() * $paymentRatio);
+            }
+
+            foreach ($supplierInvoiceRepository->createCompanyQueryBuilder($company)
+                ->andWhere('i.issueDate >= :vatStart')
+                ->andWhere('i.issueDate < :vatEnd')
+                ->andWhere('i.vatAmount > 0')
+                ->setParameter('vatStart', $yearStart)
+                ->setParameter('vatEnd', $yearEnd)
+                ->getQuery()
+                ->getResult() as $supplierInvoice) {
+                $issueDate = $supplierInvoice->getIssueDate();
+                $quarter = 'T'.(int) ceil((int) $issueDate->format('m') / 3);
+                $currency = $supplierInvoice->getCurrency();
+                $vatReport[$quarter]['recoverable'][$currency] =
+                    ($vatReport[$quarter]['recoverable'][$currency] ?? 0.0)
+                    + (float) $supplierInvoice->getVatAmount();
+            }
+
+            foreach ($vatReport as &$quarterData) {
+                $currencies = array_unique(array_merge(
+                    array_keys($quarterData['collected']),
+                    array_keys($quarterData['recoverable'])
+                ));
+                foreach ($currencies as $currency) {
+                    $quarterData['net'][$currency] =
+                        ($quarterData['collected'][$currency] ?? 0.0)
+                        - ($quarterData['recoverable'][$currency] ?? 0.0);
+                }
+            }
+            unset($quarterData);
+        }
 
         return $this->render('stats/annuels.html.twig', [
             'chart' => $chart,
@@ -961,6 +1128,25 @@ class HomeController extends AbstractController
             'caGlobalExternesTexte' => $caGlobalExternesTexte,
             'caAnneePrecedenteTexte' => $caAnneePrecedenteTexte,
             'legalForm' => $company->getLegalForm(),
+            'vatReport' => $vatReport,
+            'estimatedResultBeforeIsTexte' => $estimatedResultBeforeIsTexte,
+            'estimatedIsTexte' => $estimatedIsTexte,
+            'estimatedResultAfterIsTexte' => $estimatedResultAfterIsTexte,
         ]);
+    }
+
+    private function getReportAmount(\App\Entity\Payment $payment, bool $sarlMode): float
+    {
+        $amountTtc = (float) $payment->getAmount();
+        if (!$sarlMode) {
+            return $amountTtc;
+        }
+
+        $invoice = $payment->getSalesDocument();
+        if (!$invoice || $invoice->getTotalTTC() <= 0.0) {
+            return $amountTtc;
+        }
+
+        return $amountTtc * ($invoice->getTotalHT() / $invoice->getTotalTTC());
     }
 }
