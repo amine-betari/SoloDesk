@@ -7,15 +7,20 @@
 
         <!-- Type + Status -->
         <div data-controller="status-filter" class="flex gap-4 md:col-span-3">
-            <div class="flex-1">
-                {{ form_label(form.type, 'sales_document.type'|trans, {'label_attr': {'class': 'font-semibold text-gray-700'}}) }}
-                {{ form_widget(form.type, {
-                    'attr': {
-                        'class': 'w-full rounded border border-gray-300 p-2 text-gray-900',
-                        'data-status-filter-target': 'type'
-                    }
-                }) }}
-            </div>
+            {% if (documentType is not defined or documentType is null)
+                and app.request.query.get('document_type') is null %}
+                <div class="flex-1">
+                    {{ form_label(form.type, 'sales_document.type'|trans, {'label_attr': {'class': 'font-semibold text-gray-700'}}) }}
+                    {{ form_widget(form.type, {
+                        'attr': {
+                            'class': 'w-full rounded border border-gray-300 p-2 text-gray-900',
+                            'data-status-filter-target': 'type'
+                        }
+                    }) }}
+                </div>
+            {% else %}
+                {{ form_widget(form.type, {'attr': {'class': 'hidden', 'disabled': 'disabled'}}) }}
+            {% endif %}
 
             <div class="flex-1">
                 {{ form_label(form.status, 'sales_document.status'|trans, {'label_attr': {'class': 'font-semibold text-gray-700'}}) }}

@@ -82,6 +82,17 @@ class HomeController extends AbstractController
             ->getQuery()
             ->getSingleScalarResult();
 
+        $totalSalesEstimates = (int) $salesDocumentRepository->createQueryBuilder('s')
+            ->select('COUNT(s.id)')
+            ->andWhere('s.company = :company')
+            ->andWhere('s.type = :type')
+            ->andWhere('COALESCE(s.invoiceDate, s.createdAt) >= :start')
+            ->setParameter('company', $company)
+            ->setParameter('type', 'estimate')
+            ->setParameter('start', $activityStartDate)
+            ->getQuery()
+            ->getSingleScalarResult();
+
         $overdueDays = $settings->getInt($company, CompanySettings::KEY_OVERDUE_DAYS, 45);
         $overdueBefore = (new \DateTimeImmutable('now'))->modify(sprintf('-%d days', $overdueDays));
         $overdueInvoices = $salesDocumentRepository->findOverdueInvoices($company, $overdueBefore);
@@ -317,6 +328,23 @@ class HomeController extends AbstractController
             12
         );
 
+        $financialSummary = [];
+        $currencies = array_unique(array_merge(
+            array_keys($billingComparison['billed']),
+            array_keys($billingComparison['collected'])
+        ));
+        sort($currencies);
+
+        foreach ($currencies as $currency) {
+            $billed = array_sum($billingComparison['billed'][$currency] ?? []);
+            $collected = array_sum($billingComparison['collected'][$currency] ?? []);
+            $financialSummary[$currency] = [
+                'billed' => $billed,
+                'collected' => $collected,
+                'outstanding' => max(0.0, $billed - $collected),
+            ];
+        }
+
         $billingCollectionDatasets = [];
         $currencyColors = [
             ['rgba(37, 99, 235, 0.65)', 'rgb(37, 99, 235)', 'rgba(34, 197, 94, 0.65)', 'rgb(34, 197, 94)'],
@@ -375,12 +403,15 @@ class HomeController extends AbstractController
             'totalClients' => $totalClients,
             'totalProjects' => $totalProjects,
             'totalEstimates' => $totalEstimates,
+            'totalSalesEstimates' => $totalSalesEstimates,
             'totalInvoices' => $totalInvoices,
             'totalExternalInvoices' => $totalExternalInvoices,
+            'legalForm' => $company->getLegalForm(),
             'estimateChart' => $estimateChart,
             'invoiceChart' => $invoiceChart,
             'billingCollectionChart' => $billingCollectionChart,
             'hasBillingCollectionData' => $billingCollectionDatasets !== [],
+            'financialSummary' => $financialSummary,
             'dashboardNotifications' => $dashboardNotifications,
             'overdueInvoices' => $overdueInvoices,
             'overdueDays' => $overdueDays,

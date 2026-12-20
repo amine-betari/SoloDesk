@@ -130,9 +130,25 @@
                                         estimate.status == 'rejected' ? 'red' :
                                         estimate.status == 'expired' ? 'amber' : 'gray'
                                     %}
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-{{ color }}-100 text-{{ color }}-800">
-                                        {{ estimate.status|trans }}
-                                    </span>
+                                    {% set statusSelectClass =
+                                        estimate.status == 'draft' ? 'bg-gray-100 text-gray-800 border-gray-300' :
+                                        estimate.status == 'sent' ? 'bg-indigo-100 text-indigo-800 border-indigo-300' :
+                                        estimate.status == 'accepted' ? 'bg-green-100 text-green-800 border-green-300' :
+                                        estimate.status == 'rejected' ? 'bg-red-100 text-red-800 border-red-300' :
+                                        estimate.status == 'expired' ? 'bg-amber-100 text-amber-800 border-amber-300' :
+                                        'bg-gray-100 text-gray-800 border-gray-300'
+                                    %}
+                                    <form method="post" action="{{ path('app_estimate_status_update', {'id': estimate.id}) }}" class="flex items-center gap-2">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('status' ~ estimate.id) }}">
+                                        <select name="status" class="rounded-md border px-2 py-1 text-xs font-semibold {{ statusSelectClass }}" aria-label="{{ 'estimate.status'|trans }}">
+                                            {% for statusValue in statusChoices %}
+                                                <option value="{{ statusValue }}" {{ estimate.status == statusValue ? 'selected' : '' }}>{{ statusValue|trans }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <button type="submit" class="rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-700 transition">
+                                            {{ 'actions.save'|trans }}
+                                        </button>
+                                    </form>
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-600 hidden lg:table-cell">
                                     {{ estimate.startDate ? estimate.startDate|date('d/m/Y') : 'common.dash'|trans }}

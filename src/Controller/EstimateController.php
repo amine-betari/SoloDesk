@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\String\Slugger\SluggerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Service\MonthlyReferenceGenerator;
 
 #[Route('/estimate')]
 final class EstimateController extends AbstractController
@@ -96,6 +97,7 @@ final class EstimateController extends AbstractController
             'pagination' => $pagination,
             'filterForm' => $filterForm->createView(), // on envoie le form à la vu
             'statusCounts' => $statusCounts,
+            'statusChoices' => EstimateStatuses::CHOICES,
             'displayedTotals' => $displayedTotals,
             'billingProgressByEstimateId' => $billingProgressByEstimateId,
         ]);
@@ -106,13 +108,15 @@ final class EstimateController extends AbstractController
         Request $request,
         EntityManagerInterface $entityManager,
         SluggerInterface $slugger,
-        DocumentManager $documentManager
+        DocumentManager $documentManager,
+        MonthlyReferenceGenerator $referenceGenerator
     ): Response
     {
         $estimate = new Estimate();
         $company = $this->getUser()?->getCompany();
         if ($company) {
             $estimate->setCompany($company);
+            $estimate->setEstimateNumber($referenceGenerator->nextEstimateReference($company));
         }
 
         $form = $this->createForm(EstimateForm::class, $estimate);
@@ -223,6 +227,38 @@ final class EstimateController extends AbstractController
             'estimate' => $estimate,
             'form' => $form,
         ]);
+    }
+
+    #[Route('/{id}/status', name: 'app_estimate_status_update', methods: ['POST'])]
+    public function updateStatus(
+        Request $request,
+        Estimate $estimate,
+        EntityManagerInterface $entityManager,
+        TranslatorInterface $translator
+    ): Response {
+        $company = $this->getUser()?->getCompany();
+        if (!$company || $estimate->getCompany()?->getId() !== $company->getId()) {
+            throw $this->createAccessDeniedException('Accès refusé.');
+        }
+
+        if (!$this->isCsrfTokenValid('status'.$estimate->getId(), $request->getPayload()->getString('_token'))) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+
+        $status = $request->getPayload()->getString('status');
+        if (!in_array($status, array_values(EstimateStatuses::CHOICES), true)) {
+            $this->addFlash('warning', $translator->trans('estimate.invalid_status'));
+
+            return $this->redirectToRoute('app_estimate_index');
+        }
+
+        $estimate->setStatus($status);
+        $estimate->setModifiedAt(new \DateTimeImmutable());
+        $entityManager->flush();
+
+        $this->addFlash('success', $translator->trans('estimate.status_saved'));
+
+        return $this->redirectToRoute('app_estimate_index');
     }
 
     #[Route('/{id}', name: 'app_estimate_delete', methods: ['POST'])]

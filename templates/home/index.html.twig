@@ -41,6 +41,31 @@
         showProject: true
     } %}
 
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div class="bg-[#1F2732] border border-[#2A3747] rounded-xl p-5">
+            <div class="text-xs uppercase tracking-wider text-gray-400">{{ 'home.summary_profile'|trans }}</div>
+            <div class="mt-2 text-lg font-semibold text-white">
+                {{ (legalForm == 'AE' ? 'company.legal_form_ae' : 'company.legal_form_sarl')|trans }}
+            </div>
+        </div>
+        <a href="{{ path('app_sales_document_index', {'document_type': 'invoice'}) }}"
+           class="bg-[#1F2732] border border-[#2A3747] rounded-xl p-5 hover:border-blue-500 transition">
+            <div class="text-xs uppercase tracking-wider text-gray-400">{{ 'home.summary_invoices'|trans }}</div>
+            <div class="mt-2 text-3xl font-semibold text-blue-400">{{ totalInvoices }}</div>
+        </a>
+        <div class="bg-[#1F2732] border border-[#2A3747] rounded-xl p-5">
+            <div class="text-xs uppercase tracking-wider text-gray-400">{{ 'home.summary_overdue'|trans }}</div>
+            <div class="mt-2 text-3xl font-semibold {{ overdueInvoices|length > 0 ? 'text-amber-400' : 'text-emerald-400' }}">
+                {{ overdueInvoices|length }}
+            </div>
+        </div>
+        <a href="{{ path('app_sales_document_index', {'document_type': 'estimate'}) }}"
+           class="bg-[#1F2732] border border-[#2A3747] rounded-xl p-5 hover:border-blue-500 transition">
+            <div class="text-xs uppercase tracking-wider text-gray-400">{{ 'home.summary_estimates'|trans }}</div>
+            <div class="mt-2 text-3xl font-semibold text-yellow-400">{{ totalSalesEstimates }}</div>
+        </a>
+    </div>
+
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
 
         <!-- Clients -->
@@ -97,6 +122,40 @@
         </div>
 
     </div>
+
+    {% if financialSummary is not empty %}
+        <div class="bg-gray-50 p-6 rounded-lg shadow mb-10">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between mb-5">
+                <h3 class="text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    {{ 'home.financial_summary_title'|trans }}
+                </h3>
+                <span class="text-xs text-gray-500">{{ 'home.financial_summary_period'|trans }}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-{{ financialSummary|length > 1 ? '2' : '3' }} gap-4">
+                {% for currency, summary in financialSummary %}
+                    <div class="border border-gray-200 rounded-lg p-4 bg-white">
+                        {% if financialSummary|length > 1 %}
+                            <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{{ currency }}</div>
+                        {% endif %}
+                        <div class="grid grid-cols-3 gap-3 text-sm">
+                            <div>
+                                <div class="text-gray-500">{{ 'home.financial_billed'|trans }}</div>
+                                <div class="mt-1 font-semibold text-blue-700">{{ summary.billed|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
+                            </div>
+                            <div>
+                                <div class="text-gray-500">{{ 'home.financial_collected'|trans }}</div>
+                                <div class="mt-1 font-semibold text-emerald-700">{{ summary.collected|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
+                            </div>
+                            <div>
+                                <div class="text-gray-500">{{ 'home.financial_outstanding'|trans }}</div>
+                                <div class="mt-1 font-semibold text-amber-700">{{ summary.outstanding|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
 
     <div class="bg-gray-50 p-6 rounded-lg shadow mb-10">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">

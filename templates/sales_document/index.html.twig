@@ -38,7 +38,8 @@
             {# Formulaire de filtre clair #}
             {% include 'components/_filter_sales_document_form.html.twig' with {
                 'form': filterForm,
-                'action': path('app_sales_document_index', documentType ? {'document_type': documentType} : {})
+                'action': path('app_sales_document_index', documentType ? {'document_type': documentType} : {}),
+                'documentType': documentType
             } %}
 
             {% if documentType != 'estimate' %}
@@ -57,6 +58,7 @@
                             <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{{ 'sales_document.table_document'|trans }}</th>
                             <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 hidden md:table-cell">{{ 'sales_document.table_client'|trans }}</th>
                             <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{{ 'sales_document.table_amounts'|trans }}</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{{ 'sales_document.table_balance'|trans }}</th>
                             <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 hidden lg:table-cell">{{ 'sales_document.table_vat'|trans }}</th>
                             <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 hidden lg:table-cell">{{ 'sales_document.table_issued'|trans }}</th>
                             <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{{ 'sales_document.table_status'|trans }}</th>
@@ -110,6 +112,9 @@
                                     <div>{{ 'sales_document.amount_ht_short'|trans }} {{ document.getTotalHT|format_currency(currency) }}</div>
                                     <div class="text-xs text-gray-500">{{ 'sales_document.amount_ttc_short'|trans }} {{ document.getTotalTTC|format_currency(currency) }}</div>
                                 </td>
+                                <td class="px-6 py-4 text-sm font-medium {{ document.isInvoice() and document.getBalanceDue > 0 ? 'text-amber-700' : 'text-gray-700' }}">
+                                    {{ document.isInvoice() ? document.getBalanceDue|format_currency(currency) : 'common.dash'|trans }}
+                                </td>
                                 <td class="px-6 py-4 text-sm text-gray-600 hidden lg:table-cell">
                                     {{ document.taxApplied ? document.vatRate ~ ' %' : 'sales_document.vat_not_applicable'|trans }}
                                 </td>
@@ -151,7 +156,7 @@
                             </tr>
                         {% else %}
                             <tr>
-                                <td colspan="7" class="px-6 py-10 text-center text-gray-400">{{ 'sales_document.none'|trans }}</td>
+                                <td colspan="8" class="px-6 py-10 text-center text-gray-400">{{ 'sales_document.none'|trans }}</td>
                             </tr>
                         {% endfor %}
                         </tbody>

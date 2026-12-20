@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+    --sd-bg: #111827;
+    --sd-surface: #1f2937;
+    --sd-surface-raised: #243244;
+    --sd-border: #334155;
+    --sd-border-strong: #475569;
+    --sd-text-muted: #94a3b8;
+    --sd-primary: #3b82f6;
+    --sd-primary-hover: #2563eb;
+    --sd-success: #10b981;
+    --sd-warning: #f59e0b;
+    --sd-danger: #ef4444;
+}
+
 /* Harmonise form fields inside white cards */
 main .bg-white form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 main .bg-white form select,
@@ -105,6 +119,179 @@ body {
 .annual-chart {
     height: 320px;
     max-height: 320px;
+}
+
+/* Shared modern form controls */
+main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+main select,
+main textarea {
+    border-radius: 0.65rem;
+    min-height: 2.75rem;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+main textarea {
+    min-height: 7rem;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+main select:focus,
+main textarea:focus {
+    border-color: #60a5fa !important;
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18) !important;
+}
+
+main .bg-white input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+main .bg-white select,
+main .bg-white textarea {
+    border-color: #cbd5e1;
+    background-color: #f8fafc;
+}
+
+main .bg-white input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):hover,
+main .bg-white select:hover,
+main .bg-white textarea:hover {
+    border-color: #94a3b8;
+    background-color: #ffffff;
+}
+
+main button,
+main .btn-mobile {
+    border-radius: 0.65rem;
+    transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+main button:hover,
+main .btn-mobile:hover {
+    box-shadow: 0 5px 14px rgba(15, 23, 42, 0.16);
+}
+
+main button:active,
+main .btn-mobile:active {
+    transform: translateY(1px);
+}
+
+main button:focus-visible,
+main a:focus-visible,
+main input:focus-visible,
+main select:focus-visible,
+main textarea:focus-visible {
+    outline: 3px solid rgba(96, 165, 250, 0.35);
+    outline-offset: 2px;
+}
+
+/* Keep the existing utility colors, but make the common action hierarchy calmer. */
+main button.bg-blue-600,
+main a.bg-blue-600 {
+    background-color: var(--sd-primary);
+}
+
+main button.bg-blue-600:hover,
+main a.bg-blue-600:hover {
+    background-color: var(--sd-primary-hover);
+}
+
+main button.bg-green-600,
+main a.bg-green-600 {
+    background-color: var(--sd-success);
+}
+
+main button.bg-red-600,
+main a.bg-red-600 {
+    background-color: var(--sd-danger);
+}
+
+/* Reduce visual noise in dense action groups and keep them usable on small screens. */
+.actions-group,
+td .flex.items-center.gap-2,
+td .flex.flex-wrap.gap-2 {
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.actions-group > button,
+.actions-group > a,
+td .flex.items-center.gap-2 > button,
+td .flex.items-center.gap-2 > a,
+td .flex.flex-wrap.gap-2 > button,
+td .flex.flex-wrap.gap-2 > a {
+    white-space: nowrap;
+}
+
+main .rounded-xl,
+main .rounded-2xl {
+    box-shadow: 0 10px 24px rgba(2, 8, 23, 0.08);
+}
+
+main table thead {
+    background: #172334;
+}
+
+main table thead th {
+    color: #cbd5e1;
+    letter-spacing: 0.04em;
+}
+
+main table tbody tr {
+    transition: background-color 150ms ease;
+}
+
+main table tbody tr:hover {
+    background-color: rgba(96, 165, 250, 0.06);
+}
+
+/* Shared surfaces: preserve the dark theme while giving cards a clearer hierarchy. */
+main .bg-\[\#1F2732\],
+main .bg-\[\#1f2732\] {
+    background-color: var(--sd-surface);
+}
+
+main .border-\[\#2A3747\],
+main .border-\[\#2a3747\] {
+    border-color: var(--sd-border);
+}
+
+main h1,
+main h2 {
+    letter-spacing: -0.02em;
+}
+
+main label {
+    color: #1e3a5f;
+    font-weight: 600;
+}
+
+main .bg-white label {
+    color: #334155;
+}
+
+/* Avoid oversized charts/cards on narrow screens. */
+@media (max-width: 767px) {
+    main {
+        min-width: 0;
+    }
+
+    main .grid {
+        gap: 1rem;
+    }
+
+    main .annual-chart {
+        height: 240px;
+        max-height: 240px;
+    }
+
+    main .overflow-x-auto,
+    main .table-responsive {
+        border-radius: 0.75rem;
+    }
+
+    main table {
+        font-size: 0.8125rem;
+    }
+
+    main h1 {
+        font-size: 1.75rem;
+    }
 }
 
 [dir="rtl"] body {

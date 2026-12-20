@@ -4,7 +4,7 @@
         {title: 'client.title', value: clientCount, color: 'blue', link: path('app_client_index'), createLink: path('app_client_new'), createLabel: 'client.new'},
         {title: 'project.title', value: projectCount, color: 'green', link: path('app_project_index'), createLink: path('app_project_new'), createLabel: 'project.new'},
         {title: 'estimate.title', value: estimateCount, color: 'yellow', link: path('app_estimate_index'), createLink: path('app_estimate_new'), createLabel: 'estimate.new'},
-        {title: 'invoice.title', value: invoiceCount, color: 'red', link1: path('app_sales_document_index'), link2: path('app_invoice_new'), createLabel: 'invoice.new'}
+        {title: 'invoice.title_plural', value: invoiceCount, color: 'red', link1: path('app_sales_document_index', {'document_type': 'invoice'}), link2: path('app_invoice_new'), createLabel: 'invoice.new'}
     ] %}
 
     {% set colors = {

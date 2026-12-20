@@ -18,7 +18,9 @@ class EstimateListener
         if ($salesDocuments) {
 
             foreach ($estimate->getSalesDocuments() as $document) {
-                $document->setStatus($estimate->getStatus());
+                if ($document->isEstimate()) {
+                    $document->setStatus($estimate->getStatus());
+                }
             }
             //  $invoice->setStatus('paid');
             $em = $args->getObjectManager();

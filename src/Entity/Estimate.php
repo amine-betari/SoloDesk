@@ -2,6 +2,8 @@
 
 namespace App\Entity;
 
+use App\Constants\EstimateStatuses;
+use App\Constants\InvoiceStatus;
 use App\EventListener\EstimateListener;
 use App\Repository\EstimateRepository;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -85,7 +87,6 @@ class Estimate
         $this->startDate = new \DateTimeImmutable(); // date du jour par défaut
         $this->endDate = (new \DateTimeImmutable())->modify('+30 days'); // validité 30j par défaut
 
-        $this->estimateNumber = $this->estimateNumber ?? $this->generateReference();
         $this->documents = new ArrayCollection();
         $this->salesDocuments = new ArrayCollection();
 
@@ -159,6 +160,31 @@ class Estimate
         return $this;
     }
 
+    public function acceptWhenAllLinkedInvoicesArePaid(): bool
+    {
+        if ($this->status !== EstimateStatuses::SENT) {
+            return false;
+        }
+
+        $invoices = $this->salesDocuments->filter(
+            static fn (SalesDocument $document): bool => $document->isInvoice()
+        );
+
+        if ($invoices->isEmpty()) {
+            return false;
+        }
+
+        foreach ($invoices as $invoice) {
+            if ($invoice->getStatus() !== InvoiceStatus::PAID) {
+                return false;
+            }
+        }
+
+        $this->setStatus(EstimateStatuses::ACCEPTED);
+
+        return true;
+    }
+
     public function getCreatedAt(): ?\DateTimeImmutable
     {
         return $this->createdAt;
@@ -181,12 +207,6 @@ class Estimate
         $this->description = $description;
 
         return $this;
-    }
-
-    private function generateReference(): string
-    {
-        // Exemple simple : EST + année + un id unique (à adapter)
-        return 'EST-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
     }
 
     public function getVatRate(): ?string

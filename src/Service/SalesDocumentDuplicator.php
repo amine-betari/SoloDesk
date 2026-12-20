@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\Company;
 use App\Entity\SalesDocument;
 use App\Entity\SalesDocumentItem;
 
 final class SalesDocumentDuplicator
 {
-    public function duplicateEstimate(SalesDocument $source, ?\DateTimeImmutable $now = null): SalesDocument
+    public function duplicateEstimate(
+        SalesDocument $source,
+        ?\DateTimeImmutable $now = null,
+        ?MonthlyReferenceGenerator $referenceGenerator = null
+    ): SalesDocument
     {
         if (!$source->isEstimate()) {
             throw new \InvalidArgumentException('Only estimate sales documents can be duplicated.');
@@ -29,7 +34,15 @@ final class SalesDocumentDuplicator
         $duplicate->setCreatedAt($now);
         $duplicate->setInvoiceDate($now->setTime(0, 0));
         $duplicate->setModifiedAt(null);
-        $duplicate->setReference($this->suggestReference($source, $now));
+        if ($referenceGenerator !== null) {
+            $company = $source->getCompany();
+            if (!$company instanceof Company) {
+                throw new \InvalidArgumentException('The source estimate must belong to a company.');
+            }
+            $duplicate->setReference($referenceGenerator->nextEstimateReference($company, $now));
+        } else {
+            $duplicate->setReference($this->legacySuggestedReference($source, $now));
+        }
 
         // Preserve relationships (client/project/estimate) and content.
         $duplicate->setProject($source->getProject());
@@ -52,13 +65,12 @@ final class SalesDocumentDuplicator
         return $duplicate;
     }
 
-    private function suggestReference(SalesDocument $source, \DateTimeImmutable $now): string
+    private function legacySuggestedReference(SalesDocument $source, \DateTimeImmutable $now): string
     {
         $base = trim((string) $source->getReference());
         $base = $base !== '' ? $base : 'EST';
 
-        // Keep it short-ish and unique enough for UI purposes.
         return sprintf('DUP-%s-%s', $base, $now->format('Ymd-His'));
     }
-}
 
+}

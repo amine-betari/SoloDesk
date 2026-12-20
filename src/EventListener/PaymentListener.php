@@ -22,6 +22,10 @@ class PaymentListener
 
             $em = $args->getObjectManager();
             $em->persist($invoice);
+            $estimate = $invoice->getEstimate();
+            if ($estimate?->acceptWhenAllLinkedInvoicesArePaid()) {
+                $em->persist($estimate);
+            }
             $em->flush();
         } else {
             return;
@@ -38,6 +42,10 @@ class PaymentListener
 
             $em = $args->getObjectManager();
             $em->persist($invoice);
+            $estimate = $invoice->getEstimate();
+            if ($estimate?->acceptWhenAllLinkedInvoicesArePaid()) {
+                $em->persist($estimate);
+            }
             $em->flush();
         } else {
             return;

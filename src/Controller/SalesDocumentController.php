@@ -30,13 +30,15 @@ use App\Entity\DocumentTemplate;
 use App\Service\CompanySettings;
 use App\Service\SalesDocumentDuplicator;
 use App\Service\SalesDocumentInvoiceProgress;
+use App\Service\MonthlyReferenceGenerator;
 
 #[Route('/sales/document')]
 final class SalesDocumentController extends AbstractController
 {
     public function __construct(
         protected ToolsHelper $toolsHelper,
-        protected EntityManagerInterface $entityManager
+        protected EntityManagerInterface $entityManager,
+        private readonly MonthlyReferenceGenerator $referenceGenerator
     ) {
 
     }
@@ -245,7 +247,7 @@ final class SalesDocumentController extends AbstractController
             return $this->redirectToRoute('app_sales_document_show', ['id' => $salesDocument->getId()]);
         }
 
-        $duplicate = $duplicator->duplicateEstimate($salesDocument);
+        $duplicate = $duplicator->duplicateEstimate($salesDocument, null, $this->referenceGenerator);
         $this->entityManager->persist($duplicate);
         $this->entityManager->flush();
 
@@ -281,12 +283,12 @@ final class SalesDocumentController extends AbstractController
             if ($project) {
                 $salesDocument->setProject($project);
                 $salesDocument->setType("invoice");
-                $salesDocument->setReference($project->getProjectNumber());
+                $salesDocument->setReference($this->referenceGenerator->nextInvoiceReference($company));
                 $this->applyVatFromRate($salesDocument, $project->getVatRate());
             }
         } else {
             $salesDocument->setType("invoice");
-            $salesDocument->setReference('INV-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3))));
+            $salesDocument->setReference($this->referenceGenerator->nextInvoiceReference($company));
             // Display les deux champs dans le formulaire (TVA ou non and Taux TVA) car tu dépend plus de projets mais il s'agit d'une facture directe
             $this->applyVatFromRate($salesDocument, 0.0);
             $salesDocument->setCompany($company);
@@ -511,7 +513,11 @@ final class SalesDocumentController extends AbstractController
     public function createInvoice(Request $request, EntityManagerInterface $em): Response
     {
         $invoice = $this->createInvoiceBase();
-        $invoice->setReference('INV-' . date('Ymd-His'));
+        $company = $this->getUser()?->getCompany();
+        if (!$company) {
+            throw $this->createAccessDeniedException('Aucune entreprise associée à cet utilisateur.');
+        }
+        $invoice->setReference($this->referenceGenerator->nextInvoiceReference($company));
 
         $form = $this->createForm(SalesDocumentForm::class, $invoice);
         $form->handleRequest($request);
@@ -550,7 +556,11 @@ final class SalesDocumentController extends AbstractController
        // dd($salesDocument);
         $invoice = $this->createInvoiceBase();
         $invoice->setInvoiceDate($salesDocument->getInvoiceDate());
-        $invoice->setReference('INV-' . date('Ymd-His'));
+        $company = $this->getUser()?->getCompany();
+        if (!$company) {
+            throw $this->createAccessDeniedException('Aucune entreprise associée à cet utilisateur.');
+        }
+        $invoice->setReference($this->referenceGenerator->nextInvoiceReference($company));
         $invoice->setClient($salesDocument->getResolvedClient());
         $invoice->setEstimate($estimateRelated);
         $invoice->setStatus('draft');
