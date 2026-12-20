@@ -322,6 +322,8 @@ sales_document:
   show_heading: "Document: %reference%"
   show_subtitle: "Document tracking, client, status, and payments."
   word: "Word"
+  preview: "Preview"
+  pdf: "Download PDF"
   payments: "Payments"
   type: "Type"
   issued_at: "Issued on"
@@ -422,6 +424,9 @@ sales_document_item:
 
 company:
   title: "My company"
+  legal_section: "Identity and legal information"
+  contact_section: "Contact and location"
+  bank_section: "Bank information"
   name_fallback: "Company"
   name: "Company name"
   legal_form: "Legal form"
@@ -438,6 +443,8 @@ company:
   country: "Country"
   phone: "Phone"
   email: "Email"
+  bank_rib: "IBAN / Account number"
+  bank_swift: "SWIFT / BIC code"
   logo: "Logo"
   logo_drop: "Drag and drop your logo here, or"
   logo_formats: "Formats: png, jpg, svg, webp"

@@ -380,3 +380,34 @@ main .bg-white label {
     padding-inline-start: 1.5rem;      /* <- l’indentation qui manque */
 }
 .ck-content li { margin: .125rem 0; }
+
+/* Supplier invoice forms: keep labels above their fields on every screen size. */
+.supplier-invoice-form .supplier-invoice-field {
+    min-width: 0;
+}
+
+.supplier-invoice-form .supplier-invoice-field > label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.supplier-invoice-form .supplier-invoice-field > input,
+.supplier-invoice-form .supplier-invoice-field > select,
+.supplier-invoice-form .supplier-invoice-field > textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.supplier-invoice-form .supplier-invoice-field > textarea {
+    min-height: 7rem;
+    resize: vertical;
+}
+
+.supplier-invoice-form .supplier-invoice-field ul {
+    margin: 0.35rem 0 0;
+    color: #dc2626;
+    font-size: 0.875rem;
+}

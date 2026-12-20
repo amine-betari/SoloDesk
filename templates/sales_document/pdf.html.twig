@@ -1,30 +1,100 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>{{ 'invoice.title'|trans }}</title>
+    <title>{{ salesDocument.isEstimate() ? 'nav.sales_quotes'|trans : 'invoice.title'|trans }} - {{ salesDocument.reference }}</title>
     <style>
-        body { font-family: Helvetica, sans-serif; color: #111827; }
-        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #e5e7eb; padding-bottom: 16px; }
-        .brand { display: flex; gap: 16px; align-items: center; }
-        .logo { width: 90px; height: 90px; object-fit: contain; border-radius: 8px; border: 1px solid #e5e7eb; }
-        .title { font-size: 24px; font-weight: bold; margin: 0; }
-        .meta { text-align: right; font-size: 12px; color: #374151; }
-        .section { margin-top: 18px; display: flex; justify-content: space-between; gap: 24px; }
-        .box { width: 50%; }
-        .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; margin-bottom: 6px; }
-        .value { font-size: 13px; color: #111827; }
-        table { width: 100%; border-collapse: collapse; margin-top: 18px; }
-        th, td { border: 1px solid #e5e7eb; padding: 8px; font-size: 12px; }
-        th { background: #f9fafb; text-align: left; }
-        td ul, td ol { margin: 0 0 0 16px; padding: 0; }
-        td li { margin: 2px 0; }
-        .totals { margin-top: 16px; text-align: right; font-size: 13px; }
-        .totals strong { font-size: 16px; }
-        .footer { margin-top: 24px; font-size: 11px; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 8px; }
+        @page { margin: 15mm 14mm 14mm; size: A4; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            color: #111;
+            background: #fff;
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 11px;
+        }
+        .preview-toolbar {
+            width: 210mm;
+            margin: 0 auto 12px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            background: #17212b;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+        }
+        .preview-toolbar a { color: #fff; margin-left: 18px; }
+        .document-page { width: 100%; max-width: 182mm; margin: 0 auto; }
+        .pdf-body .document-page { min-height: 268mm; padding-bottom: 32mm; box-sizing: border-box; }
+        .top-line { display: table; width: 100%; margin-bottom: 20px; }
+        .company-block, .document-heading { display: table-cell; vertical-align: top; }
+        .company-block { width: 58%; }
+        .document-heading { width: 42%; text-align: right; }
+        .company-name { margin: 0; font-size: 20px; font-weight: 700; }
+        .document-title { margin: 0; font-size: 25px; font-weight: 400; }
+        .company-details, .document-meta { line-height: 1.55; }
+        .document-meta { display: table; width: 100%; margin-bottom: 22px; }
+        .document-meta span { display: table-cell; width: 50%; }
+        .document-meta span:last-child { text-align: right; }
+        .document-meta strong { font-weight: 700; }
+        .logo { max-width: 76px; max-height: 58px; margin-bottom: 8px; object-fit: contain; }
+        .client-box {
+            width: 52%;
+            min-height: 58px;
+            margin: 0 0 22px auto;
+            padding: 10px 14px;
+            border: 1px solid #222;
+            text-align: center;
+            line-height: 1.45;
+        }
+        .client-name { font-size: 14px; font-weight: 700; }
+        .multiline { display: block; white-space: pre-line; }
+        .footer-location { display: block; }
+        .footer-contact, .footer-legal { display: block; }
+        .short-document .intro { margin-top: 25mm; }
+        .intro { margin: 0 0 16px; font-family: Courier, monospace; font-size: 10px; }
+        table.items { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        table.items th, table.items td { border: 1px solid #222; padding: 7px 8px; vertical-align: middle; }
+        table.items th { color: #fff; background: #555; font-weight: 700; text-align: center; }
+        table.items th:nth-child(1) { width: 10%; }
+        table.items th:nth-child(2) { width: 51%; }
+        table.items th:nth-child(3) { width: 13%; }
+        table.items th:nth-child(4) { width: 9%; }
+        table.items th:nth-child(5) { width: 17%; }
+        table.items td:nth-child(n+3) { text-align: center; }
+        table.items td:first-child { text-align: center; }
+        table.items td:first-child { background: #dcefd4; }
+        table.items td.description { font-weight: 700; }
+        table.items td { min-height: 32px; font-weight: 700; }
+        .description ul, .description ol { margin: 0; padding-left: 16px; }
+        .description p { margin: 0; }
+        .totals { width: 46%; margin: 0 0 0 auto; border-collapse: collapse; }
+        .totals td { padding: 7px 8px; border-bottom: 1px solid #222; }
+        .totals td:first-child { text-align: right; font-weight: 700; }
+        .totals td:last-child { width: 42%; text-align: right; }
+        .totals .grand-total td { color: #fff; background: #555; font-size: 13px; font-weight: 700; }
+        .amount-words { margin-top: 28px; font-family: Courier, monospace; font-size: 10px; }
+        .amount-words strong { display: block; margin-top: 4px; padding-left: 12px; font-weight: 700; }
+        .payment { margin-top: 24px; line-height: 1.55; }
+        .payment strong { font-weight: 700; }
+        .footer { margin-top: 30px; padding-top: 8px; border-top: 1px solid #222; text-align: center; font-size: 9px; line-height: 1.45; }
+        .pdf-body .footer { position: fixed; right: 14mm; bottom: 0; left: 14mm; margin-top: 0; }
+        .preview-body { padding: 18px; background: #d7dce2; }
+        .preview-body .document-page { min-height: 257mm; padding: 16mm 14mm; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
+        @media print {
+            .preview-toolbar { display: none; }
+        }
     </style>
 </head>
-<body>
+<body class="{{ preview ? 'preview-body' : 'pdf-body' }}{{ salesDocument.salesDocumentItems|length <= 2 ? ' short-document' : '' }}">
+{% if preview %}
+    <div class="preview-toolbar">
+        Prévisualisation du document
+        <a href="{{ path('app_sales_document_generate_pdf', {id: salesDocument.id}) }}">Télécharger le PDF</a>
+        <a href="{{ path('app_sales_document_edit', {id: salesDocument.id}) }}">Modifier</a>
+    </div>
+{% endif %}
+
 {% set company = salesDocument.company %}
 {% set client = salesDocument.getResolvedClient() %}
 {% set currency = salesDocument.getResolvedCurrency('EUR') %}
@@ -32,94 +102,82 @@
 {% set totalTTC = salesDocument.getTotalTTC() %}
 {% set totalTVA = totalTTC - totalHT %}
 
-<div class="header">
-    <div class="brand">
-        {% if logoDataUri %}
-            <img src="{{ logoDataUri }}" alt="Logo" class="logo">
-        {% endif %}
-        <div>
-            <p class="title">{{ company.name ?? 'company.name_fallback'|trans }}</p>
-            <div class="value">
-                {% if company.address %}{{ company.address|striptags }}{% endif %}
-                {% if company.city %} - {{ company.city }}{% endif %}
-                {% if company.country %}, {{ company.country }}{% endif %}
-            </div>
-            <div class="value">
-                {% if company.email %}{{ company.email }}{% endif %}
-                {% if company.phone %} | {{ company.phone }}{% endif %}
-            </div>
+<main class="document-page">
+    <header class="top-line">
+        <div class="company-block">
+            {% if logoDataUri %}<img src="{{ logoDataUri }}" alt="Logo" class="logo">{% endif %}
+            <h1 class="company-name">{{ company.name ?? 'company.name_fallback'|trans }}</h1>
         </div>
-    </div>
-    <div class="meta">
-        <div><strong>{{ 'invoice.title'|trans }}</strong></div>
-        <div>{{ 'common.reference'|trans }}: {{ salesDocument.reference }}</div>
-        <div>{{ 'common.date'|trans }}: {{ salesDocument.invoiceDate ? salesDocument.invoiceDate|date('d/m/Y') : salesDocument.createdAt|date('d/m/Y') }}</div>
-        {% if company.ice %}<div>ICE: {{ company.ice }}</div>{% endif %}
-        {% if company.fiscalId %}<div>IF: {{ company.fiscalId }}</div>{% endif %}
-        {% if company.rcNumber %}<div>RC: {{ company.rcNumber }}</div>{% endif %}
-    </div>
-</div>
+        <div class="document-heading">
+            <h2 class="document-title">{{ salesDocument.isEstimate() ? 'nav.sales_quotes'|trans : 'invoice.title'|trans }}</h2>
+        </div>
+    </header>
 
-<div class="section">
-    <div class="box">
-        <div class="label">{{ 'invoice.billed_to'|trans }}</div>
-        <div class="value">
-            <strong>{{ client ? client.name : 'common.dash'|trans }}</strong><br>
-            {% if client and client.email %}{{ client.email }}<br>{% endif %}
-            {% if client and client.phone %}{{ client.phone }}<br>{% endif %}
-            {% if client and client.address %}{{ client.address|striptags }}<br>{% endif %}
-            {% if client and client.country %}{{ client.country }}{% endif %}
-        </div>
+    <div class="document-meta">
+        <span><strong>N° :</strong> {{ salesDocument.reference }}</span>
+        <span><strong>{{ 'common.date'|trans }} :</strong>
+            {{ salesDocument.invoiceDate ? salesDocument.invoiceDate|date('d/m/Y') : salesDocument.createdAt|date('d/m/Y') }}
+        </span>
     </div>
-    <div class="box">
-        <div class="label">{{ 'common.information'|trans }}</div>
-        <div class="value">
-            {{ 'sales_document.type'|trans }}: {{ salesDocument.type|document_type_label }}<br>
-            {{ 'sales_document.status'|trans }}: {{ salesDocument.status|trans }}<br>
-            {{ 'sales_document.vat_rate'|trans }}: {{ salesDocument.taxApplied ? salesDocument.vatRate : 'common.dash'|trans }}<br>
-        </div>
-    </div>
-</div>
 
-<table>
-    <thead>
-    <tr>
-        <th>{{ 'invoice.item'|trans }}</th>
-        <th>{{ 'sales_document_item.quantity'|trans }}</th>
-        <th>{{ 'sales_document_item.unit_price'|trans }}</th>
-        <th>{{ 'common.total'|trans }}</th>
-    </tr>
-    </thead>
-    <tbody>
-    {% for item in salesDocument.salesDocumentItems %}
+    <section class="client-box">
+        {% if client and client.name %}<div class="client-name">{{ client.address|pdf_client_display_name(client.name) }}</div>{% endif %}
+        {% if client and client.address %}<span class="multiline">{{ client.address|pdf_client_address(client.name) }}</span><br>{% endif %}
+    </section>
+
+    <p class="intro">Nous vous remercions de l’intérêt que vous avez manifesté pour nos services :</p>
+
+    <table class="items">
+        <thead>
         <tr>
-            <td>{{ item.description|sanitize_html }}</td>
-            <td>{{ item.quantity }}</td>
-            <td>{{ item.unitPrice|format_currency(currency, app.request.locale ?: 'fr_FR') }}</td>
-            <td>{{ (item.quantity * item.unitPrice)|format_currency(currency, app.request.locale ?: 'fr_FR') }}</td>
+            <th>Réf</th>
+            <th>Description</th>
+            <th>PU (HT)</th>
+            <th>Qté</th>
+            <th>Total (HT)</th>
         </tr>
-    {% endfor %}
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+        {% for item in salesDocument.salesDocumentItems %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td class="description">{{ item.description|sanitize_html }}</td>
+                <td>{{ item.unitPrice|number_format(2, ',', ' ') }}</td>
+                <td>{{ item.quantity|pdf_number }}</td>
+                <td>{{ (item.quantity * item.unitPrice)|number_format(2, ',', ' ') }}</td>
+            </tr>
+        {% else %}
+            <tr><td>1</td><td class="description">{{ 'sales_document.items_empty'|trans }}</td><td></td><td>1</td><td>{{ totalHT|number_format(2, ',', ' ') }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
 
-<div class="totals">
-    <div>{{ 'invoice.total_ht'|trans }}: {{ totalHT|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
-    {% if salesDocument.taxApplied %}
-        <div>{{ 'sales_document.vat_rate'|trans }}: {{ totalTVA|format_currency(currency, app.request.locale ?: 'fr_FR') }}</div>
+    <table class="totals">
+        <tr><td>{{ 'invoice.total_ht'|trans }}</td><td>{{ totalHT|number_format(2, ',', ' ') }}</td></tr>
+        {% if salesDocument.taxApplied %}<tr><td>TVA ({{ salesDocument.vatRate }} %)</td><td>{{ totalTVA|number_format(2, ',', ' ') }}</td></tr>{% endif %}
+        <tr class="grand-total"><td>{{ 'invoice.total_ttc'|trans }}</td><td>{{ totalTTC|format_currency(currency, app.request.locale ?: 'fr_FR') }}</td></tr>
+    </table>
+
+    <p class="amount-words">Arrêté la présente {{ salesDocument.isEstimate() ? 'proposition' : 'facture' }} à la somme de<br><strong>&bull; {{ amountInWords|upper }} TTC ({{ totalTTC|format_currency(currency, app.request.locale ?: 'fr_FR') }} TTC)</strong></p>
+
+    {% if not salesDocument.isEstimate() %}
+        <div class="payment">
+            Règlement à effectuer à l’ordre de : <strong>{{ company.name }}</strong>
+            {% if company.bankRib or company.bankSwift %}
+                <br>Par virement au compte :
+                {% if company.bankRib %}<br><strong>RIB : {{ company.bankRib }}</strong>{% endif %}
+                {% if company.bankSwift %}<br><strong>Code Swift : {{ company.bankSwift }}</strong>{% endif %}
+            {% endif %}
+        </div>
     {% endif %}
-    <div><strong>{{ 'invoice.total_ttc'|trans }}: {{ totalTTC|format_currency(currency, app.request.locale ?: 'fr_FR') }}</strong></div>
-</div>
 
-{% if company.taxProfessional or company.ice or company.fiscalId or company.rcNumber %}
-    <div class="footer">
-        {% if company.taxProfessional %}{{ 'company.tax_professional'|trans }}: {{ company.taxProfessional }}{% endif %}
-        {% if company.taxProfessional and (company.ice or company.fiscalId or company.rcNumber) %} | {% endif %}
-        {% if company.ice %}ICE: {{ company.ice }}{% endif %}
-        {% if company.ice and (company.fiscalId or company.rcNumber) %} | {% endif %}
-        {% if company.fiscalId %}IF: {{ company.fiscalId }}{% endif %}
-        {% if company.fiscalId and company.rcNumber %} | {% endif %}
-        {% if company.rcNumber %}RC: {{ company.rcNumber }}{% endif %}
-    </div>
-{% endif %}
+    <footer class="footer">
+        {% if company.name %}<strong>{{ company.name }}</strong>{% endif %}<br>
+        {% if company.address %}<span class="multiline">{{ company.address|striptags }}</span>{% endif %}
+        {% if company.city or company.country %}<span class="footer-location">{{ company.city }}{% if company.city and company.country %} - {% endif %}{{ company.country|upper }}</span>{% endif %}
+        {% if company.phone or company.email %}<span class="footer-contact">{% if company.phone %}Tél : {{ company.phone }}{% endif %}{% if company.email %} - Email : {{ company.email }}{% endif %}</span>{% endif %}
+        {% if company.rcNumber or company.ice or company.fiscalId or company.taxProfessional %}<span class="footer-legal">{% if company.rcNumber %}RC : {{ company.rcNumber }}{% endif %}{% if company.ice %} - ICE : {{ company.ice }}{% endif %}{% if company.fiscalId %} - IF : {{ company.fiscalId }}{% endif %}{% if company.taxProfessional %} - Taxe professionnelle : {{ company.taxProfessional }}{% endif %}</span>{% endif %}
+    </footer>
+</main>
 </body>
 </html>

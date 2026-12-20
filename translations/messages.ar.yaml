@@ -320,6 +320,8 @@ sales_document:
   show_heading: "المستند: %reference%"
   show_subtitle: "متابعة المستند والعميل والحالة والمدفوعات."
   word: "Word"
+  preview: "معاينة"
+  pdf: "تحميل PDF"
   payments: "المدفوعات"
   type: "النوع"
   external_invoice: "فاتورة خارجية"
@@ -420,6 +422,9 @@ sales_document_item:
 
 company:
   title: "الشركة"
+  legal_section: "الهوية والمعلومات القانونية"
+  contact_section: "بيانات الاتصال والموقع"
+  bank_section: "المعلومات البنكية"
   name_fallback: "الشركة"
   name: "اسم الشركة"
   legal_form: "الشكل القانوني"
@@ -436,6 +441,8 @@ company:
   country: "البلد"
   phone: "الهاتف"
   email: "البريد الإلكتروني"
+  bank_rib: "RIB"
+  bank_swift: "رمز SWIFT / BIC"
   logo: "الشعار"
   logo_drop: "اسحب وأفلت الشعار هنا، أو"
   logo_formats: "الصيغ: png, jpg, svg, webp"

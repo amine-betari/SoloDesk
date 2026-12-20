@@ -322,6 +322,8 @@ sales_document:
   show_heading: "Document : %reference%"
   show_subtitle: "Suivi du document, client, statut et paiements."
   word: "Word"
+  preview: "Prévisualiser"
+  pdf: "Télécharger PDF"
   payments: "Paiements"
   type: "Type"
   issued_at: "Émis le"
@@ -422,6 +424,9 @@ sales_document_item:
 
 company:
   title: "Mon entreprise"
+  legal_section: "Identité et informations légales"
+  contact_section: "Coordonnées et localisation"
+  bank_section: "Informations bancaires"
   name_fallback: "Entreprise"
   name: "Nom de l’entreprise"
   legal_form: "Forme juridique"
@@ -438,6 +443,8 @@ company:
   country: "Pays"
   phone: "Téléphone"
   email: "Email"
+  bank_rib: "RIB"
+  bank_swift: "Code SWIFT / BIC"
   logo: "Logo"
   logo_drop: "Glissez-déposez votre logo ici, ou"
   logo_formats: "Formats: png, jpg, svg, webp"

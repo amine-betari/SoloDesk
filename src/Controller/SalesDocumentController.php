@@ -31,6 +31,7 @@ use App\Service\CompanySettings;
 use App\Service\SalesDocumentDuplicator;
 use App\Service\SalesDocumentInvoiceProgress;
 use App\Service\MonthlyReferenceGenerator;
+use App\Service\AmountInWords;
 
 #[Route('/sales/document')]
 final class SalesDocumentController extends AbstractController
@@ -172,6 +173,19 @@ final class SalesDocumentController extends AbstractController
             'sales_document' => $salesDocument,
             'invoice_progress' => $salesDocument->isEstimate() ? $invoiceProgress->getProgress($salesDocument) : null,
         ]);
+    }
+
+    #[Route('/{id}/preview', name: 'app_sales_document_preview', methods: ['GET'])]
+    public function preview(SalesDocument $salesDocument, AmountInWords $amountInWords): Response
+    {
+        $this->assertSalesDocumentCompany($salesDocument);
+
+        return new Response($this->renderSalesDocumentHtml(
+            $salesDocument,
+            $amountInWords,
+            true,
+            $this->getLogoDataUri($salesDocument)
+        ));
     }
 
     #[Route('/{id}/edit', name: 'app_sales_document_edit', methods: ['GET', 'POST'])]
@@ -462,7 +476,7 @@ final class SalesDocumentController extends AbstractController
     }
 
     #[Route('/sales-document/{id}/pdf', name: 'app_sales_document_generate_pdf')]
-    public function generatePdf(SalesDocument $salesDocument): Response
+    public function generatePdf(SalesDocument $salesDocument, AmountInWords $amountInWords): Response
     {
         $this->assertSalesDocumentCompany($salesDocument);
 
@@ -472,21 +486,12 @@ final class SalesDocumentController extends AbstractController
 
         $dompdf = new Dompdf($pdfOptions);
 
-        $logoDataUri = null;
-        $company = $salesDocument->getCompany();
-        if ($company && $company->getLogoPath()) {
-            $logoFile = $this->getParameter('kernel.project_dir') . '/public/' . $company->getLogoPath();
-            if (is_file($logoFile)) {
-                $mime = @mime_content_type($logoFile) ?: 'image/png';
-                $logoDataUri = 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($logoFile));
-            }
-        }
-
-        // 2. Rendu HTML via Twig
-        $html = $this->renderView('sales_document/pdf.html.twig', [
-            'salesDocument' => $salesDocument,
-            'logoDataUri' => $logoDataUri,
-        ]);
+        $html = $this->renderSalesDocumentHtml(
+            $salesDocument,
+            $amountInWords,
+            false,
+            $this->getLogoDataUri($salesDocument)
+        );
 
         // 3. Charger le HTML
         $dompdf->loadHtml($html);
@@ -503,9 +508,49 @@ final class SalesDocumentController extends AbstractController
             200,
             [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="document-commercial-' . $salesDocument->getId() . '.pdf"',
+                'Content-Disposition' => 'attachment; filename="' . $this->safeDocumentFilename($salesDocument) . '.pdf"',
             ]
         );
+    }
+
+    private function renderSalesDocumentHtml(
+        SalesDocument $salesDocument,
+        AmountInWords $amountInWords,
+        bool $preview,
+        ?string $logoDataUri = null
+    ): string {
+        $currency = $salesDocument->getResolvedCurrency('EUR');
+
+        return $this->renderView('sales_document/pdf.html.twig', [
+            'salesDocument' => $salesDocument,
+            'logoDataUri' => $logoDataUri,
+            'amountInWords' => $amountInWords->french((float) $salesDocument->getTotalTTC(), $currency),
+            'preview' => $preview,
+        ]);
+    }
+
+    private function safeDocumentFilename(SalesDocument $salesDocument): string
+    {
+        $reference = preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) $salesDocument->getReference());
+
+        return ($salesDocument->isEstimate() ? 'devis-' : 'facture-') . trim((string) $reference, '-');
+    }
+
+    private function getLogoDataUri(SalesDocument $salesDocument): ?string
+    {
+        $company = $salesDocument->getCompany();
+        if (!$company || !$company->getLogoPath()) {
+            return null;
+        }
+
+        $logoFile = $this->getParameter('kernel.project_dir') . '/public/' . $company->getLogoPath();
+        if (!is_file($logoFile)) {
+            return null;
+        }
+
+        $mime = @mime_content_type($logoFile) ?: 'image/png';
+
+        return 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($logoFile));
     }
 
 

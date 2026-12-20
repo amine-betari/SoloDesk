@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Form;
 
 use App\Entity\Company;
@@ -75,6 +77,14 @@ class CompanyForm extends AbstractType
         ->add('email', EmailType::class, [
             'required' => false,
             'label' => 'company.email',
+        ])
+        ->add('bankRib', TextType::class, [
+            'required' => false,
+            'label' => 'company.bank_rib',
+        ])
+        ->add('bankSwift', TextType::class, [
+            'required' => false,
+            'label' => 'company.bank_swift',
         ])
         ->add('logoFile', FileType::class, [
             'mapped' => false,

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Entity;
 
 use App\Repository\CompanyRepository;
@@ -40,6 +42,12 @@ class Company
 
     #[ORM\Column(length: 180, nullable: true)]
     private ?string $email = null;
+
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $bankRib = null;
+
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $bankSwift = null;
 
     #[ORM\Column(length: 50, nullable: true)]
     private ?string $legalForm = null;
@@ -170,6 +178,28 @@ class Company
     public function setEmail(?string $email): static
     {
         $this->email = $email;
+        return $this;
+    }
+
+    public function getBankRib(): ?string
+    {
+        return $this->bankRib;
+    }
+
+    public function setBankRib(?string $bankRib): static
+    {
+        $this->bankRib = $bankRib;
+        return $this;
+    }
+
+    public function getBankSwift(): ?string
+    {
+        return $this->bankSwift;
+    }
+
+    public function setBankSwift(?string $bankSwift): static
+    {
+        $this->bankSwift = $bankSwift;
         return $this;
     }
 
