@@ -51,6 +51,8 @@
                        class="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-600 btn-mobile">{{ 'sales_document.preview'|trans }}</a>
                     <a href="{{ path('app_sales_document_generate_pdf', { id: sales_document.id }) }}"
                        class="px-4 py-2 bg-emerald-700 text-white rounded hover:bg-emerald-600 btn-mobile">{{ 'sales_document.pdf'|trans }}</a>
+                    <a href="{{ path('app_sales_document_generate_word', { id: sales_document.id }) }}"
+                       class="px-4 py-2 bg-indigo-700 text-white rounded hover:bg-indigo-600 btn-mobile">{{ 'sales_document.word'|trans }}</a>
                 {# Afficher le lien uniquement si c'est une facture et s'il y a des paiements #}
                 {% if sales_document.isInvoice() or sales_document.isProject() %}
                     {% if sales_document.payments|length > 0 %}

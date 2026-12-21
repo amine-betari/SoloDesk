@@ -18,20 +18,17 @@ use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\Routing\Attribute\Route;
 
 use App\Form\Search\SalesDocumentFilterForm;
-use PhpOffice\PhpWord\PhpWord;
-use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use App\Services\FilterService;
-use PhpOffice\PhpWord\TemplateProcessor;
-use App\Entity\DocumentTemplate;
 use App\Service\CompanySettings;
 use App\Service\SalesDocumentDuplicator;
 use App\Service\SalesDocumentInvoiceProgress;
 use App\Service\MonthlyReferenceGenerator;
 use App\Service\AmountInWords;
+use App\Service\SalesDocumentWordGenerator;
 
 #[Route('/sales/document')]
 final class SalesDocumentController extends AbstractController
@@ -39,7 +36,8 @@ final class SalesDocumentController extends AbstractController
     public function __construct(
         protected ToolsHelper $toolsHelper,
         protected EntityManagerInterface $entityManager,
-        private readonly MonthlyReferenceGenerator $referenceGenerator
+        private readonly MonthlyReferenceGenerator $referenceGenerator,
+        private readonly SalesDocumentWordGenerator $wordGenerator
     ) {
 
     }
@@ -332,104 +330,12 @@ final class SalesDocumentController extends AbstractController
     public function generateWord(SalesDocument $salesDocument): Response
     {
         $this->assertSalesDocumentCompany($salesDocument);
-
-        $templatePath = $this->getWordTemplatePath($salesDocument);
-        if ($templatePath) {
-            $template = new TemplateProcessor($templatePath);
-            $data = $this->buildTemplateData($salesDocument);
-
-            $logoRelativePath = $data['scalar']['company_logo'] ?? '';
-            $logoAbsolutePath = null;
-            if ($logoRelativePath) {
-                $publicDir = $this->getParameter('kernel.project_dir') . '/public';
-                $candidate = $publicDir . '/' . ltrim($logoRelativePath, '/');
-                if (is_file($candidate)) {
-                    $logoAbsolutePath = $candidate;
-                }
-            }
-
-            foreach ($data['scalar'] as $key => $value) {
-                if ($key === 'company_logo') {
-                    if ($logoAbsolutePath) {
-                        $template->setImageValue('company_logo', [
-                            'path' => $logoAbsolutePath,
-                            'width' => 140,
-                            'height' => 60,
-                            'ratio' => true,
-                        ]);
-                    } else {
-                        $template->setValue('company_logo', '');
-                    }
-                    continue;
-                }
-                $template->setValue($key, $value);
-            }
-
-            $items = $data['items'];
-            if (count($items) > 0) {
-                $template->cloneRow('item_description', count($items));
-                foreach ($items as $i => $item) {
-                    $index = $i + 1;
-                    $template->setValue("item_description#{$index}", $item['description']);
-                    $template->setValue("item_qty#{$index}", $item['quantity']);
-                    $template->setValue("item_unit_price#{$index}", $item['unit_price']);
-                    $template->setValue("item_total#{$index}", $item['total']);
-                }
-            }
-
-            $safeReference = $this->sanitizeFilename((string) $salesDocument->getReference());
-            $fileName = ($salesDocument->isEstimate() ? 'devis-' : 'facture-') . $safeReference . '.docx';
-            $tempFile = tempnam(sys_get_temp_dir(), 'docx_');
-            $template->saveAs($tempFile);
-
-            return $this->file($tempFile, $fileName, ResponseHeaderBag::DISPOSITION_INLINE);
-        }
-
-        // fallback simple si aucun modèle Word
-        $phpWord = new PhpWord();
-        $section = $phpWord->addSection();
-
-        $currency = $salesDocument->getEstimate()?->getCurrency()
-            ?? $salesDocument->getProject()?->getCurrency()
-            ?? 'EUR';
-
-        $client = $salesDocument->getEstimate()?->getClient()
-            ?? $salesDocument->getProject()?->getClient();
-
-
-        $section->addTitle("Devis : " . $salesDocument->getReference(), 1);
-        $section->addText( "Date : " . $salesDocument->getCreatedAt()->format('d/m/Y'));
-        $section->addText( "Client : " . ($client ? $client->getName() : ''));
-
-        $section->addTextBreak(1);
-        $section->addText("Lignes d'article :", ['bold' => true]);
-
-        $table = $section->addTable(['borderSize' => 6, 'borderColor' => '999999']);
-        $table->addRow();
-        $table->addCell(3000)->addText("Article");
-        $table->addCell(2000)->addText("Quantité");
-        $table->addCell(2000)->addText("Prix Unitaire");
-        $table->addCell(2000)->addText("Total");
-
-        foreach ($salesDocument->getSalesDocumentItems() as $item) {
-            $table->addRow();
-            $table->addCell(3000)->addText($item->getDescription());
-            $table->addCell(2000)->addText($item->getQuantity());
-            $table->addCell(2000)->addText($this->toolsHelper->formatCurrency($item->getUnitPrice(), $currency));
-            $total = $item->getQuantity() * $item->getUnitPrice();
-            $table->addCell(2000)->addText($this->toolsHelper->formatCurrency($total, $currency));
-        }
-
-        $section->addTextBreak(1);
-        $section->addText("Total : " . number_format($salesDocument->getTotalTTC(), 2, ',', ' ') . ' €', ['bold' => true]);
-
+        $tempFile = $this->wordGenerator->generate($salesDocument);
         $safeReference = $this->sanitizeFilename((string) $salesDocument->getReference());
         $fileName = ($salesDocument->isEstimate() ? 'devis-' : 'facture-') . $safeReference . '.docx';
 
-        $tempFile = tempnam(sys_get_temp_dir(), $fileName);
-        IOFactory::createWriter($phpWord, 'Word2007')->save($tempFile);
-
-        return $this->file($tempFile, $fileName, ResponseHeaderBag::DISPOSITION_INLINE);
+        return $this->file($tempFile, $fileName, ResponseHeaderBag::DISPOSITION_ATTACHMENT)
+            ->deleteFileAfterSend(true);
     }
 
     #[Route('/sales-document/{id}/excel', name: 'app_sales_document_generate_excel')]
@@ -641,107 +547,6 @@ final class SalesDocumentController extends AbstractController
         $rate = (float) ($rate ?? 0.0);
         $salesDocument->setVatRate($rate);
         $salesDocument->setTaxApplied($rate > 0);
-    }
-
-    private function getWordTemplatePath(SalesDocument $salesDocument): ?string
-    {
-        $company = $salesDocument->getCompany();
-        if (!$company) {
-            return null;
-        }
-
-        $type = $salesDocument->isEstimate() ? DocumentTemplate::TYPE_ESTIMATE : DocumentTemplate::TYPE_INVOICE;
-        $repo = $this->entityManager->getRepository(DocumentTemplate::class);
-
-        $template = $repo->findOneBy([
-            'company' => $company,
-            'type' => $type,
-            'format' => DocumentTemplate::FORMAT_WORD,
-            'isDefault' => true,
-        ]);
-
-        if (!$template) {
-            $template = $repo->findOneBy(
-                [
-                    'company' => $company,
-                    'type' => $type,
-                    'format' => DocumentTemplate::FORMAT_WORD,
-                ],
-                ['createdAt' => 'DESC']
-            );
-        }
-
-        if (!$template) {
-            return null;
-        }
-
-        $relativePath = $template->getFilePath();
-        $fullPath = rtrim((string) $this->getParameter('kernel.project_dir'), '/') . '/public/' . ltrim($relativePath, '/');
-
-        return file_exists($fullPath) ? $fullPath : null;
-    }
-
-    private function buildTemplateData(SalesDocument $salesDocument): array
-    {
-        $company = $salesDocument->getCompany();
-        $client = $salesDocument->getResolvedClient();
-
-        $currency = $salesDocument->getResolvedCurrency('EUR');
-        $formatMoney = fn (?string $amount) => $this->toolsHelper->formatCurrency($amount ?? 0, $currency);
-        $clean = fn (?string $value) => $this->toWordText((string) ($value ?? ''));
-
-        $items = [];
-        foreach ($salesDocument->getSalesDocumentItems() as $item) {
-            $qty = $item->getQuantity() ?? 0;
-            $unit = $item->getUnitPrice() ?? 0;
-            $total = (float) $qty * (float) $unit;
-            $items[] = [
-                'description' => $clean($item->getDescription() ?? ''),
-                'quantity' => $clean((string) $qty),
-                'unit_price' => $clean($formatMoney((string) $unit)),
-                'total' => $clean($formatMoney((string) $total)),
-            ];
-        }
-
-        return [
-            'scalar' => [
-                'company_name' => $clean($company?->getName() ?? ''),
-                'company_ice' => $clean($company?->getIce() ?? ''),
-                'company_if' => $clean($company?->getFiscalId() ?? ''),
-                'company_tp' => $clean($company?->getTaxProfessional() ?? ''),
-                'company_rc' => $clean($company?->getRcNumber() ?? ''),
-                'company_address' => $clean($company?->getAddress() ?? ''),
-                'company_city' => $clean($company?->getCity() ?? ''),
-                'company_country' => $clean($company?->getCountry() ?? ''),
-                'company_phone' => $clean($company?->getPhone() ?? ''),
-                'company_email' => $clean($company?->getEmail() ?? ''),
-                'company_logo' => $company?->getLogoPath() ?? '',
-                'reference' => $clean($salesDocument->getReference() ?? ''),
-                'type' => $clean($salesDocument->getType() ?? ''),
-                'date' => $clean(($salesDocument->getInvoiceDate() ?? $salesDocument->getCreatedAt())?->format('d/m/Y') ?? ''),
-                'client_name' => $clean($client?->getName() ?? ''),
-                'client_email' => $clean($client?->getEmail() ?? ''),
-                'client_phone' => $clean($client?->getPhone() ?? ''),
-                'client_address' => $clean($client?->getAddress() ?? ''),
-                'client_country' => $clean($client?->getCountry() ?? ''),
-                'total_ht' => $clean($formatMoney((string) $salesDocument->getTotalHT())),
-                'total_ttc' => $clean($formatMoney((string) $salesDocument->getTotalTTC())),
-                'vat_rate' => $clean((string) $salesDocument->getVatRate()),
-                'notes' => $clean($salesDocument->getNotes() ?? ''),
-            ],
-            'items' => $items,
-        ];
-    }
-
-    private function toWordText(string $value): string
-    {
-        $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $value = str_replace(['&nbsp;', '&#160;'], ' ', $value);
-        $value = str_replace("\xc2\xa0", ' ', $value); // nbsp
-        $value = strip_tags($value);
-        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
-        $value = trim($value);
-        return htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
     }
 
     private function sanitizeFilename(string $name): string

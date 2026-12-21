@@ -91,6 +91,7 @@
     <div class="preview-toolbar">
         Prévisualisation du document
         <a href="{{ path('app_sales_document_generate_pdf', {id: salesDocument.id}) }}">Télécharger le PDF</a>
+        <a href="{{ path('app_sales_document_generate_word', {id: salesDocument.id}) }}">Télécharger Word</a>
         <a href="{{ path('app_sales_document_edit', {id: salesDocument.id}) }}">Modifier</a>
     </div>
 {% endif %}
